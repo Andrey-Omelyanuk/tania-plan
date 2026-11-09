@@ -7,7 +7,7 @@
 В проекте нет установки JDK/Android SDK на хост. Всё выполняется в Docker-образе `tania-plan-android`, собранном из `docker/Dockerfile`.
 
 ```sh
-docker compose build
+docker compose build android
 ./scripts/verify.sh                         # :domain:test и :app:testDebugUnitTest
 ./scripts/gradle.sh :app:assembleDebug      # APK
 ```
@@ -15,6 +15,33 @@ docker compose build
 APK: `app/build/outputs/apk/debug/app-debug.apk`.
 
 `./scripts/gradle.sh` принимает любые аргументы Gradle, например `:domain:test --tests '*ProgressTest*'`.
+
+## Эмулятор (опционально)
+
+Полноценный эмулятор требует KVM. На этой машине `/dev/kvm` нет и `kvm_amd` не загружается (`SVM not supported by CPU 0`), поэтому эмулятор работает в software-режиме: загрузка 5–10 минут, приложение стартует около минуты, SystemUI может ругаться ANR. Для ручного тестирования телефон удобнее; эмулятор оставлен для проверки без телефона.
+
+```sh
+./scripts/emulator.sh build     # образ Android 11 + emulator + noVNC
+./scripts/emulator.sh up
+./scripts/emulator.sh wait      # ждёт загрузку и отключает лишние сервисы
+./scripts/emulator.sh install   # ставит APK и открывает приложение
+```
+
+После `up` открой в браузере: <http://localhost:6080/vnc.html?autoconnect=true&resize=scale>. VNC-порт: `localhost:5900`.
+
+Остановить и удалить контейнер (данные эмулятора в томе сохраняются):
+
+```sh
+./scripts/emulator.sh down
+```
+
+Сбросить данные эмулятора вместе с томом:
+
+```sh
+./scripts/emulator.sh reset
+```
+
+Перед `install` нужен собранный APK (`./scripts/gradle.sh :app:assembleDebug`). На машине с рабочим KVM эмулятор будет заметно быстрее; тогда в `docker-compose.yml` для сервиса `emulator` нужно добавить проброс `/dev/kvm` и заменить `-accel off` на `-accel on` в `docker/emulator/start-emulator.sh`.
 
 ## Установка на телефон
 

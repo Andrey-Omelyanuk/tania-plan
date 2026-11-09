@@ -30,6 +30,25 @@ services:
       - adb-home:/root/.android
     entrypoint: /opt/android-sdk/platform-tools/adb
 
+  emulator:
+    build:
+      context: ./docker/emulator
+    image: tania-plan-emulator:latest
+    working_dir: /work
+    user: "0:0"
+    environment:
+      HOME: /root
+      ANDROID_AVD_HOME: /root/.android/avd
+    shm_size: "2gb"
+    ports:
+      - "5900:5900"
+      - "6080:6080"
+    volumes:
+      - .:/work:ro
+      - emulator-home:/root/.android
+    stop_grace_period: 20s
+
 volumes:
   gradle-cache:
   adb-home:
+  emulator-home:

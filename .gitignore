@@ -7,3 +7,5 @@ local.properties
 .kotlin/
 captures/
 .DS_Store
+emulator.png
+anr.xml
