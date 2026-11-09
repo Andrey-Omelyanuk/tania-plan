@@ -1,0 +1,18 @@
+services:
+  android:
+    build:
+      context: ./docker
+    image: tania-plan-android:latest
+    working_dir: /work
+    user: "1000:1000"
+    environment:
+      HOME: /home/android
+      GRADLE_USER_HOME: /gradle-cache
+      ANDROID_HOME: /opt/android-sdk
+      ANDROID_SDK_ROOT: /opt/android-sdk
+    volumes:
+      - .:/work
+      - gradle-cache:/gradle-cache
+
+volumes:
+  gradle-cache:
