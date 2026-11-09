@@ -14,5 +14,22 @@ services:
       - .:/work
       - gradle-cache:/gradle-cache
 
+  adb:
+    build:
+      context: ./docker
+    image: tania-plan-android:latest
+    working_dir: /work
+    user: "0:0"
+    environment:
+      HOME: /root
+    network_mode: host
+    devices:
+      - /dev/bus/usb:/dev/bus/usb
+    volumes:
+      - .:/work
+      - adb-home:/root/.android
+    entrypoint: /opt/android-sdk/platform-tools/adb
+
 volumes:
   gradle-cache:
+  adb-home:
