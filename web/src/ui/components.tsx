@@ -1,0 +1,197 @@
+import { useEffect, useId, type ReactNode } from 'react'
+import type { Importance, Task } from '../domain'
+import { useBackClose } from './backStack'
+import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth } from './format'
+import { ChevronLeft, ChevronRight, Close } from './icons'
+
+export function DateNav({
+  label,
+  hint,
+  onPrevious,
+  onNext,
+  onLabelClick,
+}: {
+  label: string
+  hint?: string | null
+  onPrevious: () => void
+  onNext: () => void
+  onLabelClick?: () => void
+}) {
+  return (
+    <div className="date-nav">
+      <button className="icon-button" onClick={onPrevious} aria-label="Назад">
+        <ChevronLeft />
+      </button>
+      <button className="date-nav__label" onClick={onLabelClick} disabled={!onLabelClick}>
+        {hint && <span className="date-nav__hint">{hint}</span>}
+        <span>{label}</span>
+      </button>
+      <button className="icon-button" onClick={onNext} aria-label="Вперёд">
+        <ChevronRight />
+      </button>
+    </div>
+  )
+}
+
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: {
+  options: ReadonlyArray<readonly [T, string]>
+  value: T
+  onChange: (value: T) => void
+  label: string
+}) {
+  return (
+    <div className="segmented" role="radiogroup" aria-label={label}>
+      {options.map(([option, text]) => (
+        <button
+          key={option}
+          // Segmented controls live inside forms; a default "submit" button would save the form.
+          type="button"
+          role="radio"
+          aria-checked={option === value}
+          className={option === value ? 'segmented__item is-active' : 'segmented__item'}
+          onClick={() => onChange(option)}
+        >
+          {text}
+        </button>
+      ))}
+    </div>
+  )
+}
+
+export function ProgressBar({ percent, label }: { percent: number; label?: string }) {
+  return (
+    <div
+      className="progress"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={percent}
+      aria-label={label}
+    >
+      <div className="progress__fill" style={{ width: `${percent}%` }} />
+    </div>
+  )
+}
+
+export function ImportanceDot({ importance }: { importance: Importance }) {
+  return <span className={`dot dot--${importance.toLowerCase()}`} aria-label={IMPORTANCE_LABEL[importance]} />
+}
+
+export function TaskMarks({ task }: { task: Task }) {
+  return (
+    <>
+      {task.rolledOver && !task.completed && <span className="tag tag--warning">перенесена</span>}
+      {task.notDone && <span className="tag tag--danger">не выполнена</span>}
+      {task.completed && <span className="tag tag--success">выполнена</span>}
+    </>
+  )
+}
+
+export function TaskRow({ task, progress, onClick }: { task: Task; progress: number; onClick: () => void }) {
+  return (
+    <button className={`task-row importance-${task.importance.toLowerCase()}`} onClick={onClick}>
+      <div className="task-row__body">
+        <div className={task.completed || task.notDone ? 'task-row__title is-done' : 'task-row__title'}>
+          {task.title}
+        </div>
+        <div className="task-row__meta">
+          <span>{HORIZON_LABEL[task.horizon]}</span>
+          {task.dueDate && <span>до {dayMonth(task.dueDate)}</span>}
+          <TaskMarks task={task} />
+        </div>
+        <ProgressBar percent={progress} />
+      </div>
+      <div className="task-row__percent">{progress}%</div>
+    </button>
+  )
+}
+
+export function StatCard({ title, value, accent }: { title: string; value: string; accent?: boolean }) {
+  return (
+    <div className={accent ? 'stat-card is-accent' : 'stat-card'}>
+      <div className="stat-card__title">{title}</div>
+      <div className="stat-card__value">{value}</div>
+    </div>
+  )
+}
+
+export function EmptyState({ title, text }: { title: string; text?: string }) {
+  return (
+    <div className="empty">
+      <div className="empty__title">{title}</div>
+      {text && <div className="empty__text">{text}</div>}
+    </div>
+  )
+}
+
+/** Bottom sheet on phones; the Android back gesture closes it. */
+export function Sheet({
+  open,
+  title,
+  onClose,
+  children,
+  footer,
+  full,
+}: {
+  open: boolean
+  title: ReactNode
+  onClose: () => void
+  children: ReactNode
+  footer?: ReactNode
+  full?: boolean
+}) {
+  const titleId = useId()
+  useBackClose(open, onClose)
+  useEffect(() => {
+    if (!open) return
+    const onKey = (event: KeyboardEvent) => event.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [open, onClose])
+  if (!open) return null
+  return (
+    <div className="sheet-backdrop" onClick={onClose}>
+      <div
+        className={full ? 'sheet sheet--full' : 'sheet'}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        onClick={(event) => event.stopPropagation()}
+      >
+        <div className="sheet__header">
+          <h2 id={titleId} className="sheet__title">
+            {title}
+          </h2>
+          <button className="icon-button" onClick={onClose} aria-label="Закрыть">
+            <Close />
+          </button>
+        </div>
+        <div className="sheet__body">{children}</div>
+        {footer && <div className="sheet__footer">{footer}</div>}
+      </div>
+    </div>
+  )
+}
+
+export function Field({ label, children, error }: { label: string; children: ReactNode; error?: string | null }) {
+  return (
+    <label className="field">
+      <span className="field__label">{label}</span>
+      {children}
+      {error && <span className="field__error">{error}</span>}
+    </label>
+  )
+}
+
+export function Toast({ message }: { message: string | null }) {
+  return (
+    <div className={message ? 'toast is-visible' : 'toast'} role="status" aria-live="polite">
+      {message}
+    </div>
+  )
+}

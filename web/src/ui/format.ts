@@ -1,0 +1,123 @@
+import {
+  Periods,
+  dateParts,
+  isoDayOfWeek,
+  plusDays,
+  plusMonths,
+  type Horizon,
+  type Importance,
+  type LocalDate,
+  type PeriodType,
+} from '../domain'
+
+const MONTHS_GENITIVE = [
+  'января', 'февраля', 'марта', 'апреля', 'мая', 'июня',
+  'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря',
+]
+const MONTHS = [
+  'Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь',
+  'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь',
+]
+const WEEKDAYS = ['понедельник', 'вторник', 'среда', 'четверг', 'пятница', 'суббота', 'воскресенье']
+const WEEKDAYS_SHORT = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
+
+export function dayMonth(date: LocalDate): string {
+  const { day, month } = dateParts(date)
+  return `${day} ${MONTHS_GENITIVE[month - 1]}`
+}
+
+export function weekday(date: LocalDate): string {
+  return WEEKDAYS[isoDayOfWeek(date) - 1]!
+}
+
+export function weekdayShort(date: LocalDate): string {
+  return WEEKDAYS_SHORT[isoDayOfWeek(date) - 1]!
+}
+
+export function fullDate(date: LocalDate): string {
+  const { year } = dateParts(date)
+  return `${dayMonth(date)} ${year}`
+}
+
+export function relativeDayName(date: LocalDate, today: LocalDate): string | null {
+  if (date === today) return 'Сегодня'
+  if (date === plusDays(today, 1)) return 'Завтра'
+  if (date === plusDays(today, -1)) return 'Вчера'
+  return null
+}
+
+export function periodLabel(date: LocalDate, period: PeriodType): string {
+  switch (period) {
+    case 'DAY':
+      return `${dayMonth(date)}, ${weekday(date)}`
+    case 'WEEK': {
+      const { start, endInclusive } = Periods.range('WEEK', date)
+      const s = dateParts(start)
+      const e = dateParts(endInclusive)
+      return s.month === e.month
+        ? `${s.day}–${e.day} ${MONTHS_GENITIVE[e.month - 1]}`
+        : `${dayMonth(start)} – ${dayMonth(endInclusive)}`
+    }
+    case 'MONTH': {
+      const { year, month } = dateParts(date)
+      return `${MONTHS[month - 1]} ${year}`
+    }
+    case 'YEAR':
+      return String(dateParts(date).year)
+  }
+}
+
+export function shiftDate(date: LocalDate, period: PeriodType, amount: number): LocalDate {
+  switch (period) {
+    case 'DAY':
+      return plusDays(date, amount)
+    case 'WEEK':
+      return plusDays(date, amount * 7)
+    case 'MONTH':
+      return plusMonths(date, amount)
+    case 'YEAR':
+      return plusMonths(date, amount * 12)
+  }
+}
+
+export const IMPORTANCE_LABEL: Record<Importance, string> = {
+  IMPORTANT: 'Важная',
+  NORMAL: 'Обычная',
+  UNIMPORTANT: 'Неважная',
+}
+
+export const HORIZON_LABEL: Record<Horizon, string> = {
+  DAY: 'День',
+  WEEK: 'Неделя',
+  MONTH: 'Месяц',
+  YEAR: 'Год',
+}
+
+export const PERIOD_LABEL: Record<PeriodType, string> = HORIZON_LABEL
+
+export function formatMinutes(minutes: number): string {
+  if (minutes < 60) return `${minutes} мин`
+  if (minutes % 60 === 0) return `${minutes / 60} ч`
+  return `${Math.floor(minutes / 60)} ч ${minutes % 60} мин`
+}
+
+export function formatPoints(points: number): string {
+  return Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',')
+}
+
+export function parseTime(text: string): number | null {
+  const match = /^(\d{1,2}):(\d{2})$/.exec(text.trim())
+  if (!match) return null
+  const hour = Number(match[1])
+  const minute = Number(match[2])
+  if (hour > 23 || minute > 59) return null
+  return hour * 60 + minute
+}
+
+export function pluralTasks(count: number): string {
+  const mod10 = count % 10
+  const mod100 = count % 100
+  if (mod10 === 1 && mod100 !== 11) return `${count} задача`
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return `${count} задачи`
+  return `${count} задач`
+}

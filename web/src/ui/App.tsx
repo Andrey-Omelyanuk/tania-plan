@@ -1,0 +1,293 @@
+import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { dateOf, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
+import { InvalidDataError } from '../data/serialization'
+import { Toast } from './components'
+import { ConfirmDialog } from './dialogs/ConfirmDialog'
+import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
+import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
+import { TaskEditor, type TaskEditorState } from './dialogs/TaskEditor'
+import { DayIcon, PeriodsIcon, Plus, SettingsIcon, StatsIcon, TemplatesIcon } from './icons'
+import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
+import { DayScreen } from './screens/DayScreen'
+import { PeriodsScreen } from './screens/PeriodsScreen'
+import { SettingsScreen } from './screens/SettingsScreen'
+import { StatsScreen } from './screens/StatsScreen'
+import { TemplatesScreen } from './screens/TemplatesScreen'
+
+type Tab = 'DAY' | 'PERIODS' | 'TEMPLATES' | 'STATS' | 'SETTINGS'
+
+const TABS: ReadonlyArray<readonly [Tab, string, ComponentType<{ size?: number }>]> = [
+  ['DAY', 'День', DayIcon],
+  ['PERIODS', 'Периоды', PeriodsIcon],
+  ['TEMPLATES', 'Шаблоны', TemplatesIcon],
+  ['STATS', 'Статистика', StatsIcon],
+  ['SETTINGS', 'Настройки', SettingsIcon],
+]
+
+export function App() {
+  const repository = useRepository()
+  const data = usePlannerData()
+  const now = useNow()
+  const today = dateOf(now, timeZone)
+
+  const [tab, setTab] = useState<Tab>('DAY')
+  const [date, setDate] = useState<LocalDate>(today)
+  const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
+  const [statsPeriod, setStatsPeriod] = useState<PeriodType>('DAY')
+  const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
+  const [editor, setEditor] = useState<TaskEditorState | null>(null)
+  const [manualTaskId, setManualTaskId] = useState<string | null>(null)
+  const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
+  const [templateToDelete, setTemplateToDelete] = useState<string | null>(null)
+  const [pendingImport, setPendingImport] = useState<string | null>(null)
+  const [toast, setToast] = useState<string | null>(null)
+  const toastTimer = useRef<number | undefined>(undefined)
+
+  const notify = useCallback((message: string) => {
+    window.clearTimeout(toastTimer.current)
+    setToast(message)
+    toastTimer.current = window.setTimeout(() => setToast(null), 2600)
+  }, [])
+
+  // Unfinished tasks move forward as soon as a new day starts, even if the app stayed open overnight.
+  useEffect(() => {
+    repository.rollOverTo(today)
+  }, [repository, today])
+
+  useTheme(data.settings.themeMode)
+
+  const complete = (taskId: string) => {
+    const outcome = repository.completeTask(taskId, null)
+    if (outcome.type === 'NeedsManualTime') setManualTaskId(taskId)
+    else if (outcome.type === 'Rejected') notify(outcome.reason)
+    else notify('Задача выполнена')
+  }
+
+  const suggestedStart = () => {
+    if (date !== today) return 9 * 60
+    return Math.min(Math.ceil((minuteOfDayAt(now, timeZone) + 1) / 60) * 60, 23 * 60)
+  }
+
+  const openEditor = (fields: Partial<TaskEditorState>) =>
+    setEditor({
+      initialTask: null,
+      defaultDate: date,
+      defaultHorizon: 'DAY',
+      parentId: null,
+      suggestedStart: suggestedStart(),
+      ...fields,
+    })
+
+  const exportData = () => {
+    const blob = new Blob([repository.exportText()], { type: 'application/json' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = `planner-${today}.json`
+    link.click()
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
+  }
+
+  const detailTask = detailTaskId ? data.tasks.find((t) => t.id === detailTaskId) ?? null : null
+  const manualTask = manualTaskId ? data.tasks.find((t) => t.id === manualTaskId) ?? null : null
+  const templateTask = templateTaskId ? data.tasks.find((t) => t.id === templateTaskId) ?? null : null
+
+  return (
+    <div className="app">
+      <main className="app__content">
+        {tab === 'DAY' && (
+          <DayScreen
+            date={date}
+            data={data}
+            now={now}
+            onDateChange={setDate}
+            onTaskClick={setDetailTaskId}
+            onStartTracking={(id) => repository.startTracking(id)}
+            onStopTracking={(id) => repository.stopTracking(id)}
+            onMoveTask={(id, start) => repository.moveTask(id, start)}
+          />
+        )}
+        {tab === 'PERIODS' && (
+          <PeriodsScreen
+            date={date}
+            data={data}
+            horizon={periodHorizon}
+            onHorizonChange={setPeriodHorizon}
+            onDateChange={setDate}
+            onTaskClick={setDetailTaskId}
+          />
+        )}
+        {tab === 'TEMPLATES' && (
+          <TemplatesScreen
+            date={date}
+            data={data}
+            onDateChange={setDate}
+            onApply={(id) => {
+              repository.applyTemplate(id, date)
+              notify('Шаблон применён')
+            }}
+            onDelete={setTemplateToDelete}
+          />
+        )}
+        {tab === 'STATS' && (
+          <StatsScreen date={date} data={data} period={statsPeriod} onPeriodChange={setStatsPeriod} onDateChange={setDate} />
+        )}
+        {tab === 'SETTINGS' && (
+          <SettingsScreen
+            date={date}
+            data={data}
+            onDateChange={setDate}
+            onSettingsChange={(s) => repository.updateSettings(s)}
+            onSetDayOverride={(d, wake, sleep) => {
+              repository.setDayOverride(d, wake, sleep)
+              notify('Сохранено для этого дня')
+            }}
+            onClearDayOverride={(d) => repository.clearDayOverride(d)}
+            onExport={exportData}
+            onImport={(file) => {
+              void file.text().then(setPendingImport)
+            }}
+          />
+        )}
+      </main>
+
+      {(tab === 'DAY' || tab === 'PERIODS') && (
+        <button
+          className="fab"
+          aria-label="Добавить задачу"
+          onClick={() => openEditor({ defaultHorizon: tab === 'DAY' ? 'DAY' : periodHorizon })}
+        >
+          <Plus size={26} />
+        </button>
+      )}
+
+      <nav className="tabbar" aria-label="Разделы">
+        {TABS.map(([value, label, Icon]) => (
+          <button
+            key={value}
+            className={tab === value ? 'tabbar__item is-active' : 'tabbar__item'}
+            aria-current={tab === value ? 'page' : undefined}
+            onClick={() => setTab(value)}
+          >
+            <span className="tabbar__icon">
+              <Icon size={22} />
+            </span>
+            <span className="tabbar__label">{label}</span>
+          </button>
+        ))}
+      </nav>
+
+      {detailTask && (
+        <TaskDetailSheet
+          task={detailTask}
+          data={data}
+          now={now}
+          onClose={() => setDetailTaskId(null)}
+          onOpenTask={setDetailTaskId}
+          onStartTracking={() => repository.startTracking(detailTask.id)}
+          onStopTracking={(id) => repository.stopTracking(id)}
+          onComplete={() => complete(detailTask.id)}
+          onMarkNotDone={() => {
+            repository.markNotDone(detailTask.id)
+            setDetailTaskId(null)
+            notify('Отмечено как не выполнена')
+          }}
+          onAddSubtask={() => openEditor({ defaultHorizon: detailTask.horizon, parentId: detailTask.id })}
+          onEdit={() => openEditor({ initialTask: detailTask, defaultHorizon: detailTask.horizon })}
+          onSaveTemplate={() => setTemplateTaskId(detailTask.id)}
+          onDelete={() => {
+            repository.deleteTask(detailTask.id)
+            setDetailTaskId(null)
+            notify('Задача удалена')
+          }}
+        />
+      )}
+
+      {editor && (
+        <TaskEditor
+          state={editor}
+          onClose={() => setEditor(null)}
+          onSave={(task) => {
+            if (editor.initialTask) repository.updateTask(task)
+            else repository.addTask(task)
+            setEditor(null)
+          }}
+        />
+      )}
+
+      {manualTask && (
+        <ManualTimeDialog
+          taskTitle={manualTask.title}
+          onClose={() => setManualTaskId(null)}
+          onConfirm={(minutes) => {
+            const outcome = repository.completeTask(manualTask.id, minutes)
+            if (outcome.type === 'Completed') {
+              setManualTaskId(null)
+              notify('Задача выполнена')
+            } else if (outcome.type === 'Rejected') {
+              notify(outcome.reason)
+            }
+          }}
+        />
+      )}
+
+      {templateTask && (
+        <TemplateNameDialog
+          defaultName={templateTask.title}
+          onClose={() => setTemplateTaskId(null)}
+          onSave={(name) => {
+            repository.saveTemplateFromTask(templateTask.id, name)
+            setTemplateTaskId(null)
+            notify('Шаблон сохранён')
+          }}
+        />
+      )}
+
+      <ConfirmDialog
+        open={templateToDelete !== null}
+        title="Удалить шаблон?"
+        text="Задачи, уже созданные из шаблона, останутся."
+        confirmText="Удалить"
+        danger
+        onCancel={() => setTemplateToDelete(null)}
+        onConfirm={() => {
+          if (templateToDelete) repository.deleteTemplate(templateToDelete)
+          setTemplateToDelete(null)
+        }}
+      />
+
+      <ConfirmDialog
+        open={pendingImport !== null}
+        title="Заменить данные?"
+        text="Все задачи, трекинг, шаблоны и настройки на этом устройстве заменятся содержимым файла."
+        confirmText="Заменить"
+        danger
+        onCancel={() => setPendingImport(null)}
+        onConfirm={() => {
+          const text = pendingImport
+          setPendingImport(null)
+          if (text === null) return
+          try {
+            repository.importText(text)
+            notify('Данные загружены')
+          } catch (error) {
+            notify(error instanceof InvalidDataError ? error.message : 'Не удалось загрузить файл')
+          }
+        }}
+      />
+
+      <Toast message={toast} />
+    </div>
+  )
+}
+
+function useTheme(mode: 'SYSTEM' | 'LIGHT' | 'DARK') {
+  useEffect(() => {
+    const root = document.documentElement
+    if (mode === 'SYSTEM') delete root.dataset.theme
+    else root.dataset.theme = mode === 'DARK' ? 'dark' : 'light'
+    const meta = document.querySelector('meta[name="theme-color"]')
+    const background = getComputedStyle(root).getPropertyValue('--bg').trim()
+    if (meta && background) meta.setAttribute('content', background)
+  }, [mode])
+}

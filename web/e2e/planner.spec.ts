@@ -1,0 +1,125 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test } from '@playwright/test'
+import { addTask, card, openApp, openTab } from './helpers'
+
+test('задача, добавленная в форме, остаётся после перезагрузки страницы', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Зарядка', start: '09:00', minutes: 20, importance: 'Важная' })
+  await expect(card(page, 'Зарядка')).toContainText('09:00–09:20')
+
+  await page.reload()
+
+  await expect(card(page, 'Зарядка')).toContainText('09:00–09:20')
+})
+
+test('перетаскивание карточки в сетке меняет время начала только у неё', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Первая', start: '09:00', minutes: 60 })
+  await addTask(page, { title: 'Вторая', start: '11:00', minutes: 30 })
+
+  const box = (await card(page, 'Первая').boundingBox())!
+  const x = box.x + 20
+  const y = box.y + 12
+  await page.mouse.move(x, y)
+  await page.mouse.down()
+  await page.clock.runFor(500) // long press arms the drag
+  // 1.2 px per minute: 72 px down is one hour later.
+  await page.mouse.move(x, y + 36, { steps: 4 })
+  await page.mouse.move(x, y + 72, { steps: 4 })
+  await page.mouse.up()
+
+  await expect(card(page, 'Первая')).toContainText('10:00–11:00')
+  await expect(card(page, 'Вторая')).toContainText('11:00–11:30')
+})
+
+test('трекинг из карточки начисляет баллы, которые видны в статистике', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Отчёт', start: '08:00', minutes: 60, importance: 'Важная' })
+
+  await card(page, 'Отчёт').getByRole('button', { name: 'Начать трекинг' }).click()
+  await page.clock.fastForward('25:00')
+  await expect(card(page, 'Отчёт')).toContainText('25 мин')
+
+  await page.reload() // tracking survives closing the app
+  await expect(card(page, 'Отчёт')).toContainText('25 мин')
+  await card(page, 'Отчёт').getByRole('button', { name: 'Остановить трекинг' }).click()
+
+  await openTab(page, 'Статистика')
+  // 25 minutes × importance 2.
+  await expect(page.getByTestId('stats')).toContainText('Баллы50')
+  await expect(page.getByTestId('stats')).toContainText('Факт25 мин')
+})
+
+test('выполнение без трекинга спрашивает время и начисляет за него баллы', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
+  await card(page, 'Звонок').click()
+  await page.getByRole('button', { name: 'Выполнено' }).click()
+
+  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
+  await ask.getByLabel('Минут').fill('40')
+  await ask.getByRole('button', { name: 'Выполнено' }).click()
+
+  await expect(page.getByRole('status')).toHaveText('Задача выполнена')
+  const sheet = page.getByRole('dialog', { name: 'Звонок' })
+  await expect(sheet.getByText('выполнена', { exact: true })).toBeVisible()
+  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+  await openTab(page, 'Статистика')
+  await expect(page.getByTestId('stats')).toContainText('Баллы40')
+})
+
+test('подзадачи, шаблон и применение шаблона на другой день', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Утро', start: '07:00', minutes: 60 })
+  await card(page, 'Утро').click()
+  await page.getByRole('button', { name: 'Подзадача' }).click()
+  const form = page.getByRole('dialog', { name: 'Новая подзадача' })
+  await form.getByLabel('Название').fill('Душ')
+  await form.getByRole('button', { name: 'Сохранить' }).click()
+
+  const sheet = page.getByRole('dialog', { name: 'Утро' })
+  await expect(sheet.getByRole('button', { name: /Душ/ })).toBeVisible()
+  await sheet.getByRole('button', { name: 'В шаблон' }).click()
+  await page.getByRole('dialog', { name: 'Сохранить как шаблон' }).getByRole('button', { name: 'Сохранить' }).click()
+  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+
+  await openTab(page, 'Шаблоны')
+  await page.getByRole('button', { name: 'Вперёд' }).click()
+  await page.getByRole('button', { name: 'Применить' }).click()
+  await openTab(page, 'День')
+
+  await expect(card(page, 'Утро')).toBeVisible()
+  await expect(page.getByText('Завтра')).toBeVisible()
+})
+
+test('выбранная тема применяется и остаётся после перезагрузки', async ({ page }) => {
+  await openApp(page)
+  await openTab(page, 'Настройки')
+  await page.getByRole('radio', { name: 'Тёмная' }).click()
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+
+  await page.reload()
+
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+})
+
+test('данные сохраняются в файл и загружаются из него на чистом устройстве', async ({ page, browser }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Переезд', start: '15:00', minutes: 45 })
+  await openTab(page, 'Настройки')
+  const downloading = page.waitForEvent('download')
+  await page.getByRole('button', { name: 'Сохранить в файл' }).click()
+  const file = await (await downloading).path()
+  const text = await readFile(file, 'utf8')
+  expect(JSON.parse(text).tasks[0].title).toBe('Переезд')
+
+  const fresh = await (await browser.newContext({ locale: 'ru-RU', timezoneId: 'Europe/Moscow' })).newPage()
+  await openApp(fresh)
+  await openTab(fresh, 'Настройки')
+  await fresh.getByTestId('import-file').setInputFiles({ name: 'planner.json', mimeType: 'application/json', buffer: Buffer.from(text) })
+  await fresh.getByRole('dialog', { name: 'Заменить данные?' }).getByRole('button', { name: 'Заменить' }).click()
+  await expect(fresh.getByRole('status')).toHaveText('Данные загружены')
+  await openTab(fresh, 'День')
+
+  await expect(card(fresh, 'Переезд')).toContainText('15:00–15:45')
+})

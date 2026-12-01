@@ -48,6 +48,23 @@ services:
       - emulator-home:/root/.android
     stop_grace_period: 20s
 
+  # Веб-приложение (PWA): Node, сборка, Vitest и Playwright с Chromium в одном образе.
+  # Версия образа совпадает с @playwright/test в web/package.json.
+  web:
+    image: mcr.microsoft.com/playwright:v1.65.1-noble
+    working_dir: /work/web
+    user: "1000:1000"
+    environment:
+      HOME: /work/web/.cache/home
+      npm_config_cache: /work/web/.cache/npm
+      CI: "1"
+    ipc: host
+    ports:
+      - "5173:5173"
+      - "4173:4173"
+    volumes:
+      - .:/work
+
 volumes:
   gradle-cache:
   adb-home:

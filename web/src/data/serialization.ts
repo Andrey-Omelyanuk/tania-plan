@@ -1,0 +1,142 @@
+// The JSON layout is the one the Android version wrote to planner.json, so a file pulled from
+// the old app can be imported as is. Unknown keys are ignored and missing ones get defaults,
+// exactly like kotlinx-serialization did with `ignoreUnknownKeys` and default values.
+import {
+  DEFAULT_SETTINGS,
+  HORIZONS,
+  IMPORTANCES,
+  parseLocalDate,
+  type DayOverride,
+  type Horizon,
+  type Importance,
+  type PlannerSettings,
+  type ProgressMode,
+  type Task,
+  type TaskTemplate,
+  type TemplateItem,
+  type ThemeMode,
+  type TimeEntry,
+  type TimeSource,
+  type TrackingSession,
+} from '../domain'
+import type { PlannerData } from './plannerData'
+
+export class InvalidDataError extends Error {}
+
+export function serialize(data: PlannerData): string {
+  return JSON.stringify(data, null, 2)
+}
+
+/** Throws InvalidDataError when the text is not a planner file at all. */
+export function deserialize(text: string): PlannerData {
+  let raw: unknown
+  try {
+    raw = JSON.parse(text)
+  } catch {
+    throw new InvalidDataError('Файл не похож на данные планировщика')
+  }
+  if (!isObject(raw)) throw new InvalidDataError('Файл не похож на данные планировщика')
+
+  return {
+    tasks: list(raw.tasks).flatMap((t) => optional(readTask(t))),
+    sessions: list(raw.sessions).flatMap((s) => optional(readSession(s))),
+    entries: list(raw.entries).flatMap((e) => optional(readEntry(e))),
+    templates: list(raw.templates).flatMap((t) => optional(readTemplate(t))),
+    settings: readSettings(raw.settings),
+    dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
+  }
+}
+
+function readTask(value: unknown): Task | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  return {
+    id: value.id,
+    parentId: str(value.parentId),
+    title: value.title,
+    importance: oneOf<Importance>(value.importance, IMPORTANCES, 'NORMAL'),
+    horizon: oneOf<Horizon>(value.horizon, HORIZONS, 'DAY'),
+    dueDate: parseLocalDate(str(value.dueDate)),
+    scheduledDate: parseLocalDate(str(value.scheduledDate)),
+    startMinute: int(value.startMinute),
+    durationMinutes: int(value.durationMinutes) ?? 0,
+    completed: value.completed === true,
+    notDone: value.notDone === true,
+    rolledOver: value.rolledOver === true,
+    createdAtMillis: int(value.createdAtMillis) ?? 0,
+  }
+}
+
+function readSession(value: unknown): TrackingSession | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.taskId !== 'string') return null
+  const startedAtMillis = int(value.startedAtMillis)
+  if (startedAtMillis === null) return null
+  return { id: value.id, taskId: value.taskId, startedAtMillis, endedAtMillis: int(value.endedAtMillis) }
+}
+
+function readEntry(value: unknown): TimeEntry | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.taskId !== 'string') return null
+  return {
+    id: value.id,
+    taskId: value.taskId,
+    minutes: int(value.minutes) ?? 0,
+    date: parseLocalDate(str(value.date)) ?? '1970-01-01',
+    source: oneOf<TimeSource>(value.source, ['TRACKING', 'MANUAL'], 'TRACKING'),
+  }
+}
+
+function readTemplate(value: unknown): TaskTemplate | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.name !== 'string') return null
+  return { id: value.id, name: value.name, items: list(value.items).flatMap((i) => optional(readItem(i))) }
+}
+
+function readItem(value: unknown): TemplateItem | null {
+  if (!isObject(value) || typeof value.title !== 'string') return null
+  return {
+    title: value.title,
+    importance: oneOf<Importance>(value.importance, IMPORTANCES, 'NORMAL'),
+    startMinute: int(value.startMinute),
+    durationMinutes: int(value.durationMinutes) ?? 0,
+    children: list(value.children).flatMap((c) => optional(readItem(c))),
+  }
+}
+
+function readSettings(value: unknown): PlannerSettings {
+  if (!isObject(value)) return DEFAULT_SETTINGS
+  return {
+    wakeMinute: int(value.wakeMinute) ?? DEFAULT_SETTINGS.wakeMinute,
+    sleepMinute: int(value.sleepMinute) ?? DEFAULT_SETTINGS.sleepMinute,
+    progressMode: oneOf<ProgressMode>(value.progressMode, ['BY_COMPLETION', 'BY_TIME'], 'BY_COMPLETION'),
+    themeMode: oneOf<ThemeMode>(value.themeMode, ['SYSTEM', 'LIGHT', 'DARK'], 'SYSTEM'),
+  }
+}
+
+function readOverride(value: unknown): DayOverride | null {
+  if (!isObject(value)) return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  return { date, wakeMinute: int(value.wakeMinute), sleepMinute: int(value.sleepMinute) }
+}
+
+function isObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
+
+function list(value: unknown): unknown[] {
+  return Array.isArray(value) ? value : []
+}
+
+function optional<T>(value: T | null): T[] {
+  return value === null ? [] : [value]
+}
+
+function str(value: unknown): string | null {
+  return typeof value === 'string' ? value : null
+}
+
+function int(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) ? Math.trunc(value) : null
+}
+
+function oneOf<T extends string>(value: unknown, allowed: readonly T[], fallback: T): T {
+  return typeof value === 'string' && (allowed as readonly string[]).includes(value) ? (value as T) : fallback
+}

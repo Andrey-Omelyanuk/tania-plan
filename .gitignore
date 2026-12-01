@@ -9,3 +9,9 @@ captures/
 .DS_Store
 emulator.png
 anr.xml
+web/node_modules/
+web/dist/
+web/dev-dist/
+web/.cache/
+web/test-results/
+web/playwright-report/
