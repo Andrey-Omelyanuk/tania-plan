@@ -31,7 +31,7 @@ exec /opt/android-sdk/emulator/emulator \
     -no-audio \
     -no-boot-anim \
     -gpu swiftshader_indirect \
-    -accel off \
+    -accel on \
     -no-snapshot \
     -no-metrics \
     -memory 3072 \

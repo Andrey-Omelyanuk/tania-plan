@@ -13,6 +13,9 @@ services:
     volumes:
       - .:/work
       - gradle-cache:/gradle-cache
+      # Debug-keystore живёт здесь: без него подпись APK менялась бы на каждой сборке.
+      # AGP берёт путь из `user.home` (/home/ubuntu по passwd), а не из $HOME.
+      - android-home:/home/ubuntu/.android
 
   adb:
     build:
@@ -39,6 +42,8 @@ services:
     environment:
       HOME: /root
       ANDROID_AVD_HOME: /root/.android/avd
+    devices:
+      - /dev/kvm:/dev/kvm
     shm_size: "2gb"
     ports:
       - "5900:5900"
@@ -67,5 +72,6 @@ services:
 
 volumes:
   gradle-cache:
+  android-home:
   adb-home:
   emulator-home:

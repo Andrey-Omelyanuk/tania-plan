@@ -42,13 +42,13 @@ case "$command" in
             shell am start -W -n com.taniaplan.app/.MainActivity
         ;;
     wait)
-        echo "Жду загрузки эмулятора. Это может занять 5–10 минут без KVM."
+        echo "Жду загрузки эмулятора. С KVM обычно меньше минуты."
         attempts=0
         while :; do
             booted="$(docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r' || true)"
             package_service="$(docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell service check package 2>/dev/null | tr -d '\r' || true)"
             if [ "$booted" = "1" ] && echo "$package_service" | grep -q "found"; then
-                echo "Эмулятор загружен. Отключаю лишнее, чтобы software-эмуляция меньше тормозила."
+                echo "Эмулятор загружен. Отключаю лишние сервисы, чтобы не мешали."
                 docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell \
                     settings put global hide_error_dialogs 1 >/dev/null 2>&1 || true
                 for setting in window_animation_scale transition_animation_scale animator_duration_scale; do
@@ -59,6 +59,9 @@ case "$command" in
                     svc wifi disable >/dev/null 2>&1 || true
                 docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell \
                     svc bluetooth disable >/dev/null 2>&1 || true
+                # 720x1280 при 440 dpi — это всего 262 dp по ширине; на телефонах 360–393 dp.
+                docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell \
+                    wm density 320 >/dev/null 2>&1 || true
                 docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell \
                     pm disable-user --user 0 com.android.phone >/dev/null 2>&1 || true
                 docker compose exec -T emulator /opt/android-sdk/platform-tools/adb shell \
