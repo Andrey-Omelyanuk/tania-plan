@@ -1,7 +1,7 @@
 # Tania Plan
 
 ## Overview
-Offline day planner, shipped as an installable PWA: tasks on a day timeline, tracking, productivity points, week/month/year tasks, subtask trees, templates, and statistics. All data lives on the device. It replaced a native Android app whose code was removed; its last state is commit `5828b4f`.
+Offline day planner, shipped as an installable PWA: tasks on a day timeline, tracking, productivity points, week/month/year tasks, subtask trees, templates, and statistics. All data lives on the device.
 
 ## Boundaries
 A single client-side application with no backend. It has no accounts, sync, reminders, streaks, or runtime network calls; the only network traffic is the browser fetching the app's own static files. Hosting is any static HTTPS host. The "Сейчас" home-screen widget is not part of the PWA: Android does not support widgets for PWAs, and the user dropped it.
@@ -15,7 +15,7 @@ A single client-side application with no backend. It has no accounts, sync, remi
 
 ## Architecture
 - `web/src/domain/` — pure rules: task model, progress, points, tracking math, completion, rollover, periods, timeline lanes, statistics, templates.
-- `web/src/data/` — JSON (de)serialization compatible with the Android `planner.json`, IndexedDB storage, `PlannerRepository` with all mutations.
+- `web/src/data/` — JSON (de)serialization of the stored document and the export file, IndexedDB storage, `PlannerRepository` with all mutations.
 - `web/src/ui/` — React screens, sheets, styles; `web/e2e/` — Playwright scenarios.
 - `stories/` — intent log; the current story is `stories/2026-11-09-task-planner.md` (its widget points are dropped in the PWA).
 

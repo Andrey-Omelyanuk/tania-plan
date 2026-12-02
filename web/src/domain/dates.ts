@@ -1,5 +1,5 @@
-// Calendar dates are ISO strings ("2026-11-09"), the same text the Android version stored in
-// planner.json. ISO strings also compare correctly with < and >, so no date library is needed.
+// Calendar dates are ISO strings ("2026-11-09"), the same text that goes into the JSON file.
+// ISO strings also compare correctly with < and >, so no date library is needed.
 export type LocalDate = string
 
 /** IANA zone name, e.g. "Europe/Moscow" or "UTC". */

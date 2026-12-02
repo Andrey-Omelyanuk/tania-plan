@@ -1,4 +1,4 @@
-/** Where the planner document lives. The whole planner is one JSON text, as on Android. */
+/** Where the planner document lives. The whole planner is one JSON text. */
 export interface TextStorage {
   read(): Promise<string | null>
   write(text: string): Promise<void>

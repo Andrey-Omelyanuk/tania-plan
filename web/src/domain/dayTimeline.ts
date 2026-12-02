@@ -8,7 +8,7 @@ export interface TimelineTask {
   readonly lane: number
 }
 
-/** Kotlin's `IntRange`: `first..last` inclusive, `count` is 0 when the range is empty. */
+/** Inclusive minute range `first..last`; `count` is 0 when the range is empty. */
 export interface MinuteRange {
   readonly first: number
   readonly last: number

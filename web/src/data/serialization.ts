@@ -1,6 +1,6 @@
-// The JSON layout is the one the Android version wrote to planner.json, so a file pulled from
-// the old app can be imported as is. Unknown keys are ignored and missing ones get defaults,
-// exactly like kotlinx-serialization did with `ignoreUnknownKeys` and default values.
+// One JSON document holds the whole planner, both in IndexedDB and in the export file.
+// Unknown keys are ignored and missing ones get defaults, so a file saved by an older or newer
+// version of the app still loads.
 import {
   DEFAULT_SETTINGS,
   HORIZONS,

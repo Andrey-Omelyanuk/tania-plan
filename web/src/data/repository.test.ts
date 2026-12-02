@@ -13,8 +13,8 @@ function repository(storage = new MemoryStorage(), clock: () => number = () => a
   return new PlannerRepository(new PlannerStore(storage), clock, 'UTC', () => `id-${++n}`)
 }
 
-// The same layout the Android version wrote to planner.json (kotlinx-serialization, encodeDefaults).
-const androidFile = JSON.stringify({
+// A saved file with every field written out, including explicit nulls.
+const savedFile = JSON.stringify({
   tasks: [
     {
       id: 'a1',
@@ -70,10 +70,10 @@ describe('PlannerRepository', () => {
     expect(relaunched.data.tasks.map((t) => t.title)).toEqual(['Задача'])
   })
 
-  test('файл данных Android-версии загружается со всеми задачами, трекингом и настройками', () => {
+  test('файл с данными загружается со всеми задачами, трекингом и настройками', () => {
     const repo = repository()
 
-    repo.importText(androidFile)
+    repo.importText(savedFile)
 
     expect(repo.data.tasks[0]).toMatchObject({ id: 'a1', title: 'Пробежка', importance: 'IMPORTANT', completed: true })
     expect(repo.data.sessions[0]).toMatchObject({ id: 's1', endedAtMillis: 1_800_002_700_000 })
@@ -84,7 +84,7 @@ describe('PlannerRepository', () => {
 
   test('выгруженный файл загружается обратно без потерь', () => {
     const source = repository()
-    source.importText(androidFile)
+    source.importText(savedFile)
     source.addTask(makeTask({ id: 'b', title: 'Ещё одна', parentId: 'a1', createdAtMillis: 2 }))
 
     const target = repository()
