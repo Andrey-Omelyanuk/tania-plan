@@ -1,58 +1,4 @@
 services:
-  android:
-    build:
-      context: ./docker
-    image: tania-plan-android:latest
-    working_dir: /work
-    user: "1000:1000"
-    environment:
-      HOME: /home/android
-      GRADLE_USER_HOME: /gradle-cache
-      ANDROID_HOME: /opt/android-sdk
-      ANDROID_SDK_ROOT: /opt/android-sdk
-    volumes:
-      - .:/work
-      - gradle-cache:/gradle-cache
-      # Debug-keystore живёт здесь: без него подпись APK менялась бы на каждой сборке.
-      # AGP берёт путь из `user.home` (/home/ubuntu по passwd), а не из $HOME.
-      - android-home:/home/ubuntu/.android
-
-  adb:
-    build:
-      context: ./docker
-    image: tania-plan-android:latest
-    working_dir: /work
-    user: "0:0"
-    environment:
-      HOME: /root
-    network_mode: host
-    devices:
-      - /dev/bus/usb:/dev/bus/usb
-    volumes:
-      - .:/work
-      - adb-home:/root/.android
-    entrypoint: /opt/android-sdk/platform-tools/adb
-
-  emulator:
-    build:
-      context: ./docker/emulator
-    image: tania-plan-emulator:latest
-    working_dir: /work
-    user: "0:0"
-    environment:
-      HOME: /root
-      ANDROID_AVD_HOME: /root/.android/avd
-    devices:
-      - /dev/kvm:/dev/kvm
-    shm_size: "2gb"
-    ports:
-      - "5900:5900"
-      - "6080:6080"
-    volumes:
-      - .:/work:ro
-      - emulator-home:/root/.android
-    stop_grace_period: 20s
-
   # Веб-приложение (PWA): Node, сборка, Vitest и Playwright с Chromium в одном образе.
   # Версия образа совпадает с @playwright/test в web/package.json.
   web:
@@ -69,9 +15,3 @@ services:
       - "4173:4173"
     volumes:
       - .:/work
-
-volumes:
-  gradle-cache:
-  android-home:
-  adb-home:
-  emulator-home:

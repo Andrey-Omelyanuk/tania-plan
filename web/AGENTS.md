@@ -13,7 +13,7 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 - Vitest 5 (`src/**/*.test.ts`), Playwright 1.65 (`e2e/*.spec.ts`)
 
 ## Architecture
-- `src/domain/` — pure rules ported 1:1 from the Kotlin `domain/`; `index.ts` re-exports everything. `dates.ts` holds the date math (ISO strings, `Intl` time zones).
+- `src/domain/` — pure rules, originally ported 1:1 from the removed Kotlin domain (commit `5828b4f`); `index.ts` re-exports everything. `dates.ts` holds the date math (ISO strings, `Intl` time zones).
 - `src/data/serialization.ts` — reads/writes the Android `planner.json` layout; unknown keys ignored, missing ones defaulted.
 - `src/data/storage.ts` — `TextStorage` (IndexedDB in the app, memory in tests) and the persistent-storage request.
 - `src/data/repository.ts` — `PlannerRepository`: in-memory state, mutations, ordered saves, export/import.
@@ -22,7 +22,7 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 - `e2e/` — user scenarios against the production build; `scripts/` — icon and screenshot generators.
 
 ## Patterns
-- Engines with named Kotlin arguments take one args object (`TrackingEngine.stop({ sessions, sessionId, ... })`); enums are string unions with the Kotlin constant names, so JSON stays compatible.
+- Engines with several inputs take one args object (`TrackingEngine.stop({ sessions, sessionId, ... })`); enums are string unions with the old Kotlin constant names, so the Android `planner.json` still imports.
 - Mutations update memory synchronously and queue a save of that snapshot; `flush()` waits for saves.
 - Buttons inside forms need `type="button"`; a default submit button saves the form.
 - Styles are plain CSS with tokens on `:root`; dark theme via `prefers-color-scheme` or `data-theme` on `<html>`.

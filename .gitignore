@@ -1,14 +1,5 @@
-.gradle/
-build/
-*/build/
-local.properties
 .idea/
-*.iml
-.kotlin/
-captures/
 .DS_Store
-emulator.png
-anr.xml
 web/node_modules/
 web/dist/
 web/dev-dist/
