@@ -941,6 +941,86 @@ button:disabled {
   touch-action: pan-x pan-y;
 }
 
+/* ---------- Period calendars ---------- */
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.calendar--year {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.calendar__head {
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.calendar__cell {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+  padding: 8px 0 5px;
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.calendar--month .calendar__cell {
+  padding: 5px 0 3px;
+}
+
+.calendar__month {
+  padding: 12px 4px 8px;
+}
+
+.calendar__weekday {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--text-2);
+}
+
+.calendar__number {
+  font-size: 16px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.calendar__month-name {
+  font-size: 14px;
+  font-weight: 650;
+}
+
+.calendar__count {
+  min-height: 15px;
+  font-size: 11.5px;
+  font-weight: 700;
+  line-height: 15px;
+  color: var(--primary);
+}
+
+.calendar__cell.is-today {
+  box-shadow: inset 0 0 0 2px var(--primary);
+}
+
+.calendar__cell.is-selected {
+  background: var(--primary);
+  color: var(--on-primary);
+}
+
+.calendar__cell.is-selected .calendar__weekday,
+.calendar__cell.is-selected .calendar__count {
+  color: var(--on-primary);
+}
+
 /* ---------- Day view switch ---------- */
 
 .day-subheader {

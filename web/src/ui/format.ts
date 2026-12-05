@@ -30,6 +30,10 @@ export function weekday(date: LocalDate): string {
   return WEEKDAYS[isoDayOfWeek(date) - 1]!
 }
 
+export function monthName(date: LocalDate): string {
+  return MONTHS[dateParts(date).month - 1]!
+}
+
 export function weekdayShort(date: LocalDate): string {
   return WEEKDAYS_SHORT[isoDayOfWeek(date) - 1]!
 }

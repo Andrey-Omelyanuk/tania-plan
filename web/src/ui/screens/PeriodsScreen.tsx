@@ -1,16 +1,36 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import {
   HORIZONS,
+  PeriodCalendar,
   Periods,
   PointsEngine,
   ProgressCalculator,
+  dateParts,
   horizonToPeriodType,
   type Horizon,
   type LocalDate,
+  type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
 import { DateNav, EmptyState, Segmented, TaskRow } from '../components'
-import { HORIZON_LABEL, periodLabel, shiftDate } from '../format'
+import {
+  HORIZON_LABEL,
+  dayMonth,
+  monthName,
+  periodLabel,
+  pluralTasks,
+  shiftDate,
+  weekday,
+  weekdayShort,
+} from '../format'
+
+const GENERAL_TITLE: Record<Horizon, string | null> = {
+  DAY: null,
+  WEEK: 'Задачи недели',
+  MONTH: 'Задачи месяца',
+  YEAR: 'Задачи года',
+}
+const WEEKDAY_HEADERS = ['Пн', 'Вт', 'Ср', 'Чт', 'Пт', 'Сб', 'Вс']
 
 export function PeriodsScreen({
   date,
@@ -30,7 +50,18 @@ export function PeriodsScreen({
   onTaskClick: (taskId: string) => void
 }) {
   const period = horizonToPeriodType(horizon)
-  const tasks = useMemo(() => Periods.tasksForHorizon(data.tasks, horizon, date), [data.tasks, horizon, date])
+  // Paging and switching the horizon drop the selection. The date is shared with other screens and
+  // can change from there too, so a selection also counts only inside the period it was picked in.
+  const periodKey = `${horizon}:${Periods.range(period, date).start}`
+  const [selection, setSelection] = useState<{ periodKey: string; cell: LocalDate } | null>(null)
+  const selected = selection?.periodKey === periodKey ? selection.cell : null
+  const toggle = (cell: LocalDate) => setSelection(selected === cell ? null : { periodKey, cell })
+  const goTo = (next: LocalDate) => {
+    setSelection(null)
+    onDateChange(next)
+  }
+
+  const general = useMemo(() => Periods.tasksForHorizon(data.tasks, horizon, date), [data.tasks, horizon, date])
   const progress = useMemo(
     () =>
       new ProgressCalculator(data.tasks, data.settings.progressMode, (id) =>
@@ -39,6 +70,17 @@ export function PeriodsScreen({
     [data.tasks, data.entries, data.settings.progressMode],
   )
 
+  const listOfCell = (cell: LocalDate): Task[] =>
+    horizon === 'YEAR' ? PeriodCalendar.monthTasks(data.tasks, cell) : PeriodCalendar.dayTasks(data.tasks, cell)
+  const countOf = (cell: LocalDate) => listOfCell(cell).length
+  const tasks = selected === null ? general : listOfCell(selected)
+  const title =
+    selected === null
+      ? GENERAL_TITLE[horizon]
+      : periodLabel(selected, horizon === 'YEAR' ? 'MONTH' : 'DAY', today)
+
+  const cellProps = { today, selected, onToggle: toggle, countOf }
+
   return (
     <div className="screen">
       <header className="screen__header">
@@ -46,26 +88,119 @@ export function PeriodsScreen({
           label="Горизонт"
           options={HORIZONS.map((h) => [h, HORIZON_LABEL[h]] as const)}
           value={horizon}
-          onChange={onHorizonChange}
+          onChange={(next) => {
+            setSelection(null)
+            onHorizonChange(next)
+          }}
         />
         <DateNav
           label={periodLabel(date, period, today)}
-          onPrevious={() => onDateChange(shiftDate(date, period, -1))}
-          onNext={() => onDateChange(shiftDate(date, period, 1))}
+          onPrevious={() => goTo(shiftDate(date, period, -1))}
+          onNext={() => goTo(shiftDate(date, period, 1))}
         />
       </header>
-      <div className="list">
+
+      {horizon === 'WEEK' && (
+        <div className="calendar calendar--week" role="group" aria-label="Календарь недели">
+          {PeriodCalendar.weekDays(date).map((day) => (
+            <DayCell key={day} day={day} withWeekday {...cellProps} />
+          ))}
+        </div>
+      )}
+
+      {horizon === 'MONTH' && (
+        <div className="calendar calendar--month" role="group" aria-label="Календарь месяца">
+          {WEEKDAY_HEADERS.map((name) => (
+            <div key={name} className="calendar__head" data-testid="calendar-head">
+              {name}
+            </div>
+          ))}
+          {PeriodCalendar.monthGrid(date)
+            .flat()
+            .map((day, index) =>
+              day === null ? (
+                <div key={`blank-${index}`} className="calendar__blank" data-testid="calendar-blank" aria-hidden="true" />
+              ) : (
+                <DayCell key={day} day={day} {...cellProps} />
+              ),
+            )}
+        </div>
+      )}
+
+      {horizon === 'YEAR' && (
+        <div className="calendar calendar--year" role="group" aria-label="Календарь года">
+          {PeriodCalendar.yearMonths(date).map((month) => {
+            const count = countOf(month)
+            const current = dateParts(month).year === dateParts(today).year && dateParts(month).month === dateParts(today).month
+            return (
+              <button
+                key={month}
+                type="button"
+                className={['calendar__cell', 'calendar__month', current ? 'is-today' : '', selected === month ? 'is-selected' : ''].join(' ')}
+                aria-current={current ? 'date' : undefined}
+                aria-pressed={selected === month}
+                aria-label={`${monthName(month)}, ${pluralTasks(count)}`}
+                onClick={() => toggle(month)}
+              >
+                <span className="calendar__month-name">{monthName(month)}</span>
+                <span className="calendar__count">{count > 0 ? count : ''}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      <section className="list" aria-label={title ?? undefined}>
+        {title && <h2 className="section-title">{title}</h2>}
         {tasks.length === 0 ? (
-          <EmptyState
-            title="Задач на этот период нет"
-            text={`Добавьте задачу с горизонтом «${HORIZON_LABEL[horizon]}».`}
-          />
+          <EmptyState {...emptyText(horizon, selected)} />
         ) : (
           tasks.map((task) => (
             <TaskRow key={task.id} task={task} progress={progress.percent(task.id)} onClick={() => onTaskClick(task.id)} />
           ))
         )}
-      </div>
+      </section>
     </div>
   )
+}
+
+function DayCell({
+  day,
+  today,
+  selected,
+  withWeekday = false,
+  onToggle,
+  countOf,
+}: {
+  day: LocalDate
+  today: LocalDate
+  selected: LocalDate | null
+  withWeekday?: boolean
+  onToggle: (day: LocalDate) => void
+  countOf: (day: LocalDate) => number
+}) {
+  const count = countOf(day)
+  return (
+    <button
+      type="button"
+      className={['calendar__cell', 'calendar__day', day === today ? 'is-today' : '', selected === day ? 'is-selected' : ''].join(' ')}
+      aria-current={day === today ? 'date' : undefined}
+      aria-pressed={selected === day}
+      aria-label={`${dayMonth(day)}, ${weekday(day)}, ${pluralTasks(count)}`}
+      onClick={() => onToggle(day)}
+    >
+      {withWeekday && <span className="calendar__weekday">{weekdayShort(day)}</span>}
+      <span className="calendar__number">{dateParts(day).day}</span>
+      <span className="calendar__count">{count > 0 ? count : ''}</span>
+    </button>
+  )
+}
+
+function emptyText(horizon: Horizon, selected: LocalDate | null): { title: string; text?: string } {
+  if (selected === null) {
+    return { title: 'Задач на этот период нет', text: `Добавьте задачу с горизонтом «${HORIZON_LABEL[horizon]}».` }
+  }
+  return horizon === 'YEAR'
+    ? { title: 'Задач на этот месяц нет', text: 'Добавьте задачу с горизонтом «Месяц».' }
+    : { title: 'На этот день задач нет' }
 }
