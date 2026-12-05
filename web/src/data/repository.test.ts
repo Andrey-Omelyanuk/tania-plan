@@ -78,7 +78,14 @@ describe('PlannerRepository', () => {
     expect(repo.data.tasks[0]).toMatchObject({ id: 'a1', title: 'Пробежка', importance: 'IMPORTANT', completed: true })
     expect(repo.data.sessions[0]).toMatchObject({ id: 's1', endedAtMillis: 1_800_002_700_000 })
     expect(repo.data.entries[0]).toMatchObject({ minutes: 45, date: '2026-11-09' })
-    expect(repo.data.settings).toEqual({ wakeMinute: 360, sleepMinute: 1320, progressMode: 'BY_TIME', themeMode: 'DARK' })
+    // The file predates the day view setting, so it gets the default.
+    expect(repo.data.settings).toEqual({
+      wakeMinute: 360,
+      sleepMinute: 1320,
+      progressMode: 'BY_TIME',
+      themeMode: 'DARK',
+      dayView: 'VERTICAL',
+    })
     expect(repo.data.dayOverrides).toEqual([{ date: '2026-11-10', wakeMinute: 540, sleepMinute: null }])
   })
 

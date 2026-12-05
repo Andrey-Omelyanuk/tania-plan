@@ -2,11 +2,13 @@
 // Unknown keys are ignored and missing ones get defaults, so a file saved by an older or newer
 // version of the app still loads.
 import {
+  DAY_VIEWS,
   DEFAULT_SETTINGS,
   HORIZONS,
   IMPORTANCES,
   parseLocalDate,
   type DayOverride,
+  type DayView,
   type Horizon,
   type Importance,
   type PlannerSettings,
@@ -107,6 +109,7 @@ function readSettings(value: unknown): PlannerSettings {
     sleepMinute: int(value.sleepMinute) ?? DEFAULT_SETTINGS.sleepMinute,
     progressMode: oneOf<ProgressMode>(value.progressMode, ['BY_COMPLETION', 'BY_TIME'], 'BY_COMPLETION'),
     themeMode: oneOf<ThemeMode>(value.themeMode, ['SYSTEM', 'LIGHT', 'DARK'], 'SYSTEM'),
+    dayView: oneOf<DayView>(value.dayView, DAY_VIEWS, DEFAULT_SETTINGS.dayView),
   }
 }
 

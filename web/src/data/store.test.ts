@@ -41,6 +41,7 @@ function sampleData(now: number): PlannerData {
       sleepMinute: minuteOfDay(22, 0),
       progressMode: 'BY_TIME',
       themeMode: 'DARK',
+      dayView: 'CLOCK',
     },
     dayOverrides: [],
   }

@@ -17,6 +17,9 @@ export const HORIZONS: readonly Horizon[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
 export type ProgressMode = 'BY_COMPLETION' | 'BY_TIME'
 export type ThemeMode = 'SYSTEM' | 'LIGHT' | 'DARK'
 
+export type DayView = 'VERTICAL' | 'HORIZONTAL' | 'CLOCK'
+export const DAY_VIEWS: readonly DayView[] = ['VERTICAL', 'HORIZONTAL', 'CLOCK']
+
 export interface Task {
   readonly id: string
   readonly parentId: string | null
