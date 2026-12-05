@@ -37,7 +37,7 @@ A single client-side application with no backend. It has no accounts, sync, remi
 
 ## Verification
 - `./scripts/verify.sh` runs typecheck, Vitest, the production build, and Playwright inside Docker. A green run is required before committing.
-- `./scripts/web-dev.sh` serves the app with hot reload at http://localhost:5173.
+- `./scripts/web-dev.sh` serves the app with hot reload at http://localhost:5173; http://localhost:5173/?seed replaces its data with test data anchored to the current moment.
 - Every story behavior point maps to a test named exactly like the point.
 
 ## Dependencies

@@ -19,6 +19,7 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 - `src/data/repository.ts` — `PlannerRepository`: in-memory state, mutations, ordered saves, export/import.
 - `src/ui/App.tsx` — tabs, sheets, toasts; `src/ui/screens/*` — day timeline, periods, templates, statistics, settings; `src/ui/dialogs/*` — task detail, editor, small dialogs.
 - `src/ui/backStack.ts` — maps the Android back gesture to closing the top sheet.
+- `src/dev/seed.ts` — sample data built around the current moment; loaded only by the dev server via `/?seed`.
 - `e2e/` — user scenarios against the production build; `scripts/` — icon and screenshot generators.
 
 ## Patterns
@@ -35,6 +36,7 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 
 ## Verification
 - `./scripts/verify.sh` (from the repo root) = `npm run verify`: `tsc`, `vitest run`, `vite build`, `playwright test`.
+- `http://localhost:5173/?seed` replaces the dev server's data with the sample, the same at any time of day.
 - E2E uses a fake clock (`page.clock`) at 2026-11-09 08:00 Europe/Moscow, so time slots are deterministic.
 - `./scripts/web.sh node scripts/screenshots.mjs .cache/shots` renders every screen in both themes after a build.
 
