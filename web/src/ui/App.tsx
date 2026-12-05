@@ -101,6 +101,7 @@ export function App() {
             data={data}
             now={now}
             onDateChange={setDate}
+            onDayViewChange={(dayView) => repository.updateSettings({ ...data.settings, dayView })}
             onTaskClick={setDetailTaskId}
             onStartTracking={(id) => repository.startTracking(id)}
             onStopTracking={(id) => repository.stopTracking(id)}

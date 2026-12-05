@@ -48,6 +48,13 @@ export const Upload = (p: IconProps) => <Svg {...p}><path d="M12 20V9M7 14l5-5 5
 export const Clock = (p: IconProps) => (
   <Svg {...p}><circle cx="12" cy="12" r="8.5" /><path d="M12 7.5V12l3 2" /></Svg>
 )
+// Day view switch: a time axis with task cards stacked down it, or laid along it.
+export const ViewVertical = (p: IconProps) => (
+  <Svg {...p}><path d="M5 4v16" /><rect x="9" y="5" width="10" height="5" rx="1.5" /><rect x="9" y="13" width="7" height="6" rx="1.5" /></Svg>
+)
+export const ViewHorizontal = (p: IconProps) => (
+  <Svg {...p}><path d="M4 19h16" /><rect x="5" y="5" width="5" height="10" rx="1.5" /><rect x="13" y="8" width="6" height="7" rx="1.5" /></Svg>
+)
 export const DayIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="15.5" rx="3" />

@@ -17,7 +17,8 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 - `src/data/serialization.ts` — reads/writes the planner JSON (storage and export file); unknown keys ignored, missing ones defaulted, so files from other app versions still load.
 - `src/data/storage.ts` — `TextStorage` (IndexedDB in the app, memory in tests) and the persistent-storage request.
 - `src/data/repository.ts` — `PlannerRepository`: in-memory state, mutations, ordered saves, export/import.
-- `src/ui/App.tsx` — tabs, sheets, toasts; `src/ui/screens/*` — day timeline, periods, templates, statistics, settings; `src/ui/dialogs/*` — task detail, editor, small dialogs.
+- `src/ui/App.tsx` — tabs, sheets, toasts; `src/ui/screens/*` — day, periods, templates, statistics, settings; `src/ui/dialogs/*` — task detail, editor, small dialogs.
+- `src/ui/day/` — the day screen's views, picked by `settings.dayView`: vertical and horizontal `Timeline`, `ClockView` (waking hours as one circle, a list under it), and the long-press drag they share.
 - `src/ui/backStack.ts` — maps the Android back gesture to closing the top sheet.
 - `src/dev/seed.ts` — sample data built around the current moment; loaded only by the dev server via `/?seed`.
 - `e2e/` — user scenarios against the production build; `scripts/` — icon and screenshot generators.
@@ -31,7 +32,7 @@ It never talks to a server: no fetch/XHR, no external fonts, scripts, or analyti
 ## Non-Obvious Rules
 - Unreadable stored data is quarantined under a separate IndexedDB key before the app starts empty, so it is never overwritten.
 - `newId()` falls back to `crypto.getRandomValues` because `randomUUID` is missing on plain-http LAN dev URLs.
-- Dragging a timeline card needs a long press; a non-passive `touchmove` listener stops Chrome from scrolling meanwhile.
+- Dragging a timeline card or a clock arc needs a long press; a non-passive `touchmove` listener stops Chrome from scrolling meanwhile.
 - `base: './'` keeps the build working under a sub-path (e.g. GitHub Pages).
 
 ## Verification

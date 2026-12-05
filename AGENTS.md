@@ -14,7 +14,7 @@ A single client-side application with no backend. It has no accounts, sync, remi
 - Docker image `mcr.microsoft.com/playwright:v1.65.1-noble` as the only toolchain
 
 ## Architecture
-- `web/src/domain/` — pure rules: task model, progress, points, tracking math, completion, rollover, periods, timeline lanes, statistics, templates.
+- `web/src/domain/` — pure rules: task model, progress, points, tracking math, completion, rollover, periods, timeline lanes, the waking-hours clock, statistics, templates.
 - `web/src/data/` — JSON (de)serialization of the stored document and the export file, IndexedDB storage, `PlannerRepository` with all mutations.
 - `web/src/ui/` — React screens, sheets, styles; `web/e2e/` — Playwright scenarios.
 - `stories/` — intent log; the current story is `stories/2026-11-09-task-planner.md` (its widget points are dropped in the PWA).
