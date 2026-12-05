@@ -77,7 +77,7 @@ export function DayScreen({
     <div className="screen screen--day">
       <header className="screen__header">
         <DateNav
-          label={periodLabel(date, 'DAY')}
+          label={periodLabel(date, 'DAY', today)}
           hint={relativeDayName(date, today)}
           onPrevious={() => onDateChange(plusDays(date, -1))}
           onNext={() => onDateChange(plusDays(date, 1))}

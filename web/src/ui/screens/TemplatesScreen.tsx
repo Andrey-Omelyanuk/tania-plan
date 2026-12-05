@@ -10,12 +10,14 @@ function countItems(items: readonly TemplateItem[]): number {
 
 export function TemplatesScreen({
   date,
+  today,
   data,
   onDateChange,
   onApply,
   onDelete,
 }: {
   date: LocalDate
+  today: LocalDate
   data: PlannerData
   onDateChange: (date: LocalDate) => void
   onApply: (templateId: string) => void
@@ -26,7 +28,7 @@ export function TemplatesScreen({
       <header className="screen__header">
         <div className="screen__caption">Применить на день</div>
         <DateNav
-          label={periodLabel(date, 'DAY')}
+          label={periodLabel(date, 'DAY', today)}
           onPrevious={() => onDateChange(plusDays(date, -1))}
           onNext={() => onDateChange(plusDays(date, 1))}
         />

@@ -14,6 +14,7 @@ import { HORIZON_LABEL, periodLabel, shiftDate } from '../format'
 
 export function PeriodsScreen({
   date,
+  today,
   data,
   horizon,
   onHorizonChange,
@@ -21,6 +22,7 @@ export function PeriodsScreen({
   onTaskClick,
 }: {
   date: LocalDate
+  today: LocalDate
   data: PlannerData
   horizon: Horizon
   onHorizonChange: (horizon: Horizon) => void
@@ -47,7 +49,7 @@ export function PeriodsScreen({
           onChange={onHorizonChange}
         />
         <DateNav
-          label={periodLabel(date, period)}
+          label={periodLabel(date, period, today)}
           onPrevious={() => onDateChange(shiftDate(date, period, -1))}
           onNext={() => onDateChange(shiftDate(date, period, 1))}
         />

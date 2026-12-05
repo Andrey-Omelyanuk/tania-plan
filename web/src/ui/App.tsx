@@ -110,6 +110,7 @@ export function App() {
         {tab === 'PERIODS' && (
           <PeriodsScreen
             date={date}
+            today={today}
             data={data}
             horizon={periodHorizon}
             onHorizonChange={setPeriodHorizon}
@@ -120,6 +121,7 @@ export function App() {
         {tab === 'TEMPLATES' && (
           <TemplatesScreen
             date={date}
+            today={today}
             data={data}
             onDateChange={setDate}
             onApply={(id) => {
@@ -130,11 +132,12 @@ export function App() {
           />
         )}
         {tab === 'STATS' && (
-          <StatsScreen date={date} data={data} period={statsPeriod} onPeriodChange={setStatsPeriod} onDateChange={setDate} />
+          <StatsScreen date={date} today={today} data={data} period={statsPeriod} onPeriodChange={setStatsPeriod} onDateChange={setDate} />
         )}
         {tab === 'SETTINGS' && (
           <SettingsScreen
             date={date}
+            today={today}
             data={data}
             onDateChange={setDate}
             onSettingsChange={(s) => repository.updateSettings(s)}

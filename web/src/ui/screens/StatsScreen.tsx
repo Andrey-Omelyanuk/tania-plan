@@ -8,12 +8,14 @@ const PERIODS: PeriodType[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
 
 export function StatsScreen({
   date,
+  today,
   data,
   period,
   onPeriodChange,
   onDateChange,
 }: {
   date: LocalDate
+  today: LocalDate
   data: PlannerData
   period: PeriodType
   onPeriodChange: (period: PeriodType) => void
@@ -35,7 +37,7 @@ export function StatsScreen({
           onChange={onPeriodChange}
         />
         <DateNav
-          label={periodLabel(date, period)}
+          label={periodLabel(date, period, today)}
           onPrevious={() => onDateChange(shiftDate(date, period, -1))}
           onNext={() => onDateChange(shiftDate(date, period, 1))}
         />

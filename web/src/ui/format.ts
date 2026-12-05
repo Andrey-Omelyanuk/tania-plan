@@ -46,17 +46,24 @@ export function relativeDayName(date: LocalDate, today: LocalDate): string | nul
   return null
 }
 
-export function periodLabel(date: LocalDate, period: PeriodType): string {
+// The date is shared by all screens, so a step back on the year view carries over to the day view;
+// without the year, 5 December of last year would look like today with an empty plan.
+export function periodLabel(date: LocalDate, period: PeriodType, today: LocalDate): string {
+  const currentYear = dateParts(today).year
   switch (period) {
-    case 'DAY':
-      return `${dayMonth(date)}, ${weekday(date)}`
+    case 'DAY': {
+      const { year } = dateParts(date)
+      return `${year === currentYear ? dayMonth(date) : fullDate(date)}, ${weekday(date)}`
+    }
     case 'WEEK': {
       const { start, endInclusive } = Periods.range('WEEK', date)
       const s = dateParts(start)
       const e = dateParts(endInclusive)
+      if (s.year !== e.year) return `${fullDate(start)} – ${fullDate(endInclusive)}`
+      const year = e.year === currentYear ? '' : ` ${e.year}`
       return s.month === e.month
-        ? `${s.day}–${e.day} ${MONTHS_GENITIVE[e.month - 1]}`
-        : `${dayMonth(start)} – ${dayMonth(endInclusive)}`
+        ? `${s.day}–${e.day} ${MONTHS_GENITIVE[e.month - 1]}${year}`
+        : `${dayMonth(start)} – ${dayMonth(endInclusive)}${year}`
     }
     case 'MONTH': {
       const { year, month } = dateParts(date)

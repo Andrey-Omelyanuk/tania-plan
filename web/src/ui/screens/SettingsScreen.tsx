@@ -14,6 +14,7 @@ import { Download, Upload } from '../icons'
 
 export function SettingsScreen({
   date,
+  today,
   data,
   onDateChange,
   onSettingsChange,
@@ -23,6 +24,7 @@ export function SettingsScreen({
   onImport,
 }: {
   date: LocalDate
+  today: LocalDate
   data: PlannerData
   onDateChange: (date: LocalDate) => void
   onSettingsChange: (settings: PlannerSettings) => void
@@ -93,7 +95,7 @@ export function SettingsScreen({
       <section className="panel">
         <div className="panel__title">Отдельный день</div>
         <DateNav
-          label={periodLabel(date, 'DAY')}
+          label={periodLabel(date, 'DAY', today)}
           onPrevious={() => onDateChange(plusDays(date, -1))}
           onNext={() => onDateChange(plusDays(date, 1))}
         />
