@@ -1,18 +1,23 @@
 import { useMemo, useState } from 'react'
 import {
+  DayTiles,
   HORIZONS,
   PeriodCalendar,
   Periods,
   PointsEngine,
   ProgressCalculator,
   dateParts,
+  formatMinuteOfDay,
   horizonToPeriodType,
+  isActive,
+  type DayTile,
   type Horizon,
   type LocalDate,
   type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
 import { DateNav, EmptyState, Segmented, TaskRow } from '../components'
+import { Check, Close, Play } from '../icons'
 import {
   HORIZON_LABEL,
   dayMonth,
@@ -150,17 +155,92 @@ export function PeriodsScreen({
         </div>
       )}
 
-      <section className="list" aria-label={title ?? undefined}>
-        {title && <h2 className="section-title">{title}</h2>}
-        {tasks.length === 0 ? (
-          <EmptyState {...emptyText(horizon, selected)} />
-        ) : (
-          tasks.map((task) => (
-            <TaskRow key={task.id} task={task} progress={progress.percent(task.id)} onClick={() => onTaskClick(task.id)} />
-          ))
-        )}
-      </section>
+      {horizon === 'DAY' ? (
+        <DayTilesGrid
+          tiles={DayTiles.build({
+            tasks: data.tasks,
+            date,
+            trackedTaskIds: new Set(data.sessions.filter(isActive).map((s) => s.taskId)),
+          })}
+          percentOf={(id) => progress.percent(id)}
+          onTaskClick={onTaskClick}
+        />
+      ) : (
+        <section className="list" aria-label={title ?? undefined}>
+          {title && <h2 className="section-title">{title}</h2>}
+          {tasks.length === 0 ? (
+            <EmptyState {...emptyText(horizon, selected)} />
+          ) : (
+            tasks.map((task) => (
+              <TaskRow key={task.id} task={task} progress={progress.percent(task.id)} onClick={() => onTaskClick(task.id)} />
+            ))
+          )}
+        </section>
+      )}
     </div>
+  )
+}
+
+const RING_RADIUS = 22
+const RING_LENGTH = 2 * Math.PI * RING_RADIUS
+
+function DayTilesGrid({
+  tiles,
+  percentOf,
+  onTaskClick,
+}: {
+  tiles: DayTile[]
+  percentOf: (taskId: string) => number
+  onTaskClick: (taskId: string) => void
+}) {
+  if (tiles.length === 0) {
+    return <EmptyState title="Задач на этот период нет" text="Добавьте задачу с горизонтом «День»." />
+  }
+  return (
+    <section className="tiles" aria-label="Задачи дня">
+      {tiles.map(({ task, icon, letter, startMinute }) => {
+        const percent = percentOf(task.id)
+        const time = startMinute === null ? null : formatMinuteOfDay(startMinute)
+        const state = task.notDone ? 'is-not-done' : task.completed ? 'is-completed' : ''
+        return (
+          <button
+            key={task.id}
+            type="button"
+            className={`tile ${state}`}
+            aria-label={time ? `${task.title}, ${time}` : task.title}
+            onClick={() => onTaskClick(task.id)}
+          >
+            {task.rolledOver && !task.completed && (
+              <span className="tile__rolled" data-testid="tile-rolled" title="перенесена">
+                ↻
+              </span>
+            )}
+            <span className="tile__badge">
+              <svg className="tile__ring" viewBox="0 0 48 48" data-percent={percent} aria-hidden="true">
+                <circle className="tile__ring-track" cx="24" cy="24" r={RING_RADIUS} />
+                <circle
+                  className="tile__ring-fill"
+                  cx="24"
+                  cy="24"
+                  r={RING_RADIUS}
+                  strokeDasharray={RING_LENGTH}
+                  strokeDashoffset={RING_LENGTH * (1 - percent / 100)}
+                  transform="rotate(-90 24 24)"
+                />
+              </svg>
+              <span className={`tile__icon importance-${task.importance.toLowerCase()}`} data-icon={icon.toLowerCase()}>
+                {icon === 'CHECK' && <Check size={20} />}
+                {icon === 'CROSS' && <Close size={20} />}
+                {icon === 'PLAY' && <Play size={16} />}
+                {icon === 'LETTER' && letter}
+              </span>
+            </span>
+            <span className="tile__title">{task.title}</span>
+            {time && <span className="tile__time">{time}</span>}
+          </button>
+        )
+      })}
+    </section>
   )
 }
 

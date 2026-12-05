@@ -1021,6 +1021,114 @@ button:disabled {
   color: var(--on-primary);
 }
 
+/* ---------- Day tiles on the periods screen ---------- */
+
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 12px 6px 10px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  color: var(--text);
+}
+
+.tile.is-not-done {
+  background: var(--surface-2);
+  opacity: 0.75;
+}
+
+.tile__badge {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+}
+
+.tile__ring {
+  position: absolute;
+  inset: 0;
+}
+
+.tile__ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+
+.tile__ring-track {
+  stroke: var(--surface-3);
+}
+
+.tile__ring-fill {
+  stroke: var(--success);
+  stroke-linecap: round;
+}
+
+.tile__icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background: var(--normal);
+  color: #fff;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.tile__icon.importance-important {
+  background: var(--important);
+}
+
+.tile__icon.importance-unimportant {
+  background: var(--unimportant);
+}
+
+.tile__title {
+  max-width: 100%;
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.tile.is-completed .tile__title,
+.tile.is-not-done .tile__title {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+
+.tile__time {
+  font-size: 12px;
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
+}
+
+.tile__rolled {
+  position: absolute;
+  top: 6px;
+  right: 9px;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--warning);
+}
+
 /* ---------- Day view switch ---------- */
 
 .day-subheader {
