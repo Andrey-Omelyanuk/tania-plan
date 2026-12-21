@@ -40,7 +40,7 @@ export function ManualTimeDialog({
         <input
           className="input"
           inputMode="numeric"
-          autoFocus
+          // No autoFocus: on a tablet it raised the keyboard over the dialog; the quick chips cover common values.
           value={text}
           onChange={(e) => setText(e.target.value.replace(/[^\d]/g, ''))}
           onKeyDown={(e) => e.key === 'Enter' && submit()}

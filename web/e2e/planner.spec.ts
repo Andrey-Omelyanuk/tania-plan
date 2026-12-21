@@ -68,6 +68,21 @@ test('выполнение без трекинга спрашивает врем
   await expect(page.getByTestId('stats')).toContainText('Баллы40')
 })
 
+test('окно времени после «Выполнено» не вызывает клавиатуру', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
+  await card(page, 'Звонок').click()
+  await page.getByRole('button', { name: 'Выполнено' }).click()
+
+  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
+  await expect(ask).toBeVisible()
+  await expect(ask.getByLabel('Минут')).not.toBeFocused()
+
+  await ask.getByRole('button', { name: '15', exact: true }).click()
+  await ask.getByRole('button', { name: 'Выполнено' }).click()
+  await expect(page.getByRole('status')).toHaveText('Задача выполнена')
+})
+
 test('подзадачи, шаблон и применение шаблона на другой день', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Утро', start: '07:00', minutes: 60 })
