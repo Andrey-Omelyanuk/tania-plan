@@ -41,13 +41,15 @@ test('в дневнике вместо «За 7 дней» показан «За
   await expect(page.getByText('За 7 дней')).toHaveCount(0)
 })
 
-test('дневник показывает сегодняшнюю дату первой строкой', async ({ page }) => {
+test('дневник показывает даты сверху вниз от прошлого к сегодняшнему', async ({ page }) => {
   await openApp(page)
   await openDiary(page)
 
   const rows = table(page).locator('tbody tr')
-  await expect(rows.first()).toHaveAttribute('data-date', '2026-11-09')
-  await expect(rows.first().locator('.diary__date')).toHaveText('09.11.2026')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toHaveAttribute('data-date', '2026-11-07')
+  await expect(rows.nth(1)).toHaveAttribute('data-date', '2026-11-08')
+  await expect(rows.nth(2)).toHaveAttribute('data-date', '2026-11-09')
 })
 
 test('дневник начинает историю с двух дней до сегодняшнего', async ({ page }) => {
@@ -56,17 +58,17 @@ test('дневник начинает историю с двух дней до �
 
   const rows = table(page).locator('tbody tr')
   await expect(rows).toHaveCount(3)
-  await expect(rows.nth(0)).toHaveAttribute('data-date', '2026-12-27')
+  await expect(rows.nth(0)).toHaveAttribute('data-date', '2026-12-25')
   await expect(rows.nth(1)).toHaveAttribute('data-date', '2026-12-26')
-  await expect(rows.nth(2)).toHaveAttribute('data-date', '2026-12-25')
+  await expect(rows.nth(2)).toHaveAttribute('data-date', '2026-12-27')
 })
 
-test('дата в дневнике показана числом месяцем и годом', async ({ page }) => {
+test('дата в дневнике показана как день.месяц над годом', async ({ page }) => {
   await openApp(page, new Date('2026-12-27T08:00:00+03:00'))
   await openDiary(page)
-  const cells = table(page).locator('.diary__date')
 
-  await expect(cells).toHaveText(['27.12.2026', '26.12.2026', '25.12.2026'])
+  await expect(table(page).locator('.diary__date-top')).toHaveText(['25.12', '26.12', '27.12'])
+  await expect(table(page).locator('.diary__date-year')).toHaveText(['2026', '2026', '2026'])
 })
 
 test('дневник считает баланс как приход минус 1273 и расход', async ({ page }) => {
@@ -208,4 +210,51 @@ test('дневник показывает общий баланс и балан�
   await expect(page.getByTestId('diary-total')).toHaveText('-319')
   await expect(page.getByTestId('diary-period')).toHaveText('-546')
   await expect(row(page, '2026-11-09').locator('.diary__balance')).toHaveText('227')
+})
+
+test('цвет ячеек расхода и прихода зависит от порога', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+  const today = row(page, '2026-11-09')
+  const expense = today.locator('td').nth(1)
+  const intake = today.locator('td').nth(2)
+
+  await today.getByLabel('Расход калорий за 9 ноября 2026').fill('699')
+  await expect(expense).toHaveClass(/diary__cell--red/)
+  await today.getByLabel('Расход калорий за 9 ноября 2026').fill('701')
+  await expect(expense).toHaveClass(/diary__cell--green/)
+
+  await today.getByLabel('Приход калорий за 9 ноября 2026').fill('2301')
+  await expect(intake).toHaveClass(/diary__cell--red/)
+  await today.getByLabel('Приход калорий за 9 ноября 2026').fill('2299')
+  await expect(intake).toHaveClass(/diary__cell--green/)
+})
+
+test('баланс и период подсвечиваются по значению', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+  const today = row(page, '2026-11-09')
+  const balance = today.locator('.diary__balance')
+  const period = page.getByRole('button', { name: /За период/ })
+
+  await today.getByLabel('Расход калорий за 9 ноября 2026').fill('200')
+  await today.getByLabel('Приход калорий за 9 ноября 2026').fill('2500')
+  await expect(balance).toHaveText('1027')
+  await expect(balance).toHaveClass(/diary__balance--red/)
+  await expect(period).toHaveClass(/diary__total--red/)
+
+  await today.getByLabel('Приход калорий за 9 ноября 2026').fill('1000')
+  await expect(balance).toHaveText('-473')
+  await expect(balance).toHaveClass(/diary__balance--green/)
+  await expect(period).toHaveClass(/diary__total--green/)
+})
+
+test('дневник помещается по ширине на телефоне', async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 720 })
+  await openApp(page)
+  await openDiary(page)
+  const fits = await page.locator('.diary__table-wrap').evaluate((el) => el.scrollWidth <= el.clientWidth)
+
+  expect(fits).toBe(true)
+  await expect(table(page).locator('thead')).toContainText('Комментарий')
 })

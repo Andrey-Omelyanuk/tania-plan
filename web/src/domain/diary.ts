@@ -20,6 +20,8 @@ export interface DiaryPeriod {
   readonly to: LocalDate
 }
 
+export type DiaryTone = 'RED' | 'GREEN'
+
 export const DiaryEngine = {
   /** Balance appears only when both intake and expenditure are filled. */
   balance(entry: DiaryEntry): number | null {
@@ -62,7 +64,37 @@ export const DiaryEngine = {
     return DiaryEngine.periodBalance(entries, today, null, null)
   },
 
-  /** Rows from today down to the earliest entry, but at least two days before today. */
+  /** Calorie expenditure: below 700 is red, above 700 is green. */
+  expenseTone(expenditure: number | null): DiaryTone | null {
+    if (expenditure === null) return null
+    if (expenditure < 700) return 'RED'
+    if (expenditure > 700) return 'GREEN'
+    return null
+  },
+
+  /** Calorie intake: above 2300 is red, below 2300 is green. */
+  intakeTone(intake: number | null): DiaryTone | null {
+    if (intake === null) return null
+    if (intake > 2300) return 'RED'
+    if (intake < 2300) return 'GREEN'
+    return null
+  },
+
+  /** Balance number: negative is green; positive above 300 is red. */
+  balanceTone(balance: number | null): DiaryTone | null {
+    if (balance === null) return null
+    if (balance < 0) return 'GREEN'
+    if (balance > 300) return 'RED'
+    return null
+  },
+
+  /** Period summary background follows the sign: negative green, positive red. */
+  periodTone(balance: number | null): DiaryTone | null {
+    if (balance === null || balance === 0) return null
+    return balance < 0 ? 'GREEN' : 'RED'
+  },
+
+  /** Rows from the earliest day up to today, so dates go top to bottom. */
   days(entries: readonly DiaryEntry[], today: LocalDate): DiaryDay[] {
     const byDate = new Map(entries.map((entry) => [entry.date, entry]))
     const earliest =
@@ -79,6 +111,6 @@ export const DiaryEngine = {
       cursor = plusDays(cursor, -1)
       guard += 1
     }
-    return days
+    return days.reverse()
   },
 }

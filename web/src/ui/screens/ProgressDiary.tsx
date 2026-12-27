@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { DiaryEngine, parseLocalDate, type DiaryEntry, type LocalDate } from '../../domain'
+import { DiaryEngine, dateParts, parseLocalDate, type DiaryEntry, type DiaryTone, type LocalDate } from '../../domain'
 import { Field, Sheet } from '../components'
 import { fullDate, numericDate } from '../format'
 
@@ -31,9 +31,16 @@ export function ProgressDiary({
     () => DiaryEngine.periodBalance(entries, today, period.from, period.to),
     [entries, today, period],
   )
-  const fallbackRange = DiaryEngine.resolvePeriod(today, null, null)
+  const periodRange = DiaryEngine.resolvePeriod(today, null, null)
   const rangeText =
     period.from && period.to ? `${numericDate(period.from)} – ${numericDate(period.to)}` : 'последние 7 дней'
+  const periodTone = DiaryEngine.periodTone(periodBalance)
+  const cellTone = (tone: DiaryTone | null) =>
+    tone === 'RED' ? 'diary__cell--red' : tone === 'GREEN' ? 'diary__cell--green' : ''
+  const textTone = (tone: DiaryTone | null) =>
+    tone === 'RED' ? 'diary__balance--red' : tone === 'GREEN' ? 'diary__balance--green' : ''
+  const periodToneClass =
+    periodTone === 'RED' ? 'diary__total--red' : periodTone === 'GREEN' ? 'diary__total--green' : ''
 
   return (
     <div className="diary">
@@ -51,6 +58,7 @@ export function ProgressDiary({
           <tbody>
             {days.map(({ date, entry }) => {
               const label = fullDate(date)
+              const { year, month, day } = dateParts(date)
               const balance = entry ? DiaryEngine.balance(entry) : null
               const fields: DiaryFields = {
                 expenditure: entry?.expenditure ?? null,
@@ -65,8 +73,13 @@ export function ProgressDiary({
               }
               return (
                 <tr key={date} data-date={date}>
-                  <td className="diary__date">{numericDate(date)}</td>
-                  <td>
+                  <td className="diary__date">
+                    <span className="diary__date-top">
+                      {String(day).padStart(2, '0')}.{String(month).padStart(2, '0')}
+                    </span>
+                    <span className="diary__date-year">{year}</span>
+                  </td>
+                  <td className={cellTone(DiaryEngine.expenseTone(fields.expenditure))}>
                     <input
                       className="input diary__input"
                       inputMode="numeric"
@@ -76,7 +89,7 @@ export function ProgressDiary({
                       onChange={(event) => change({ expenditure: parseNumber(event.target.value) })}
                     />
                   </td>
-                  <td>
+                  <td className={cellTone(DiaryEngine.intakeTone(fields.intake))}>
                     <input
                       className="input diary__input"
                       inputMode="numeric"
@@ -86,7 +99,9 @@ export function ProgressDiary({
                       onChange={(event) => change({ intake: parseNumber(event.target.value) })}
                     />
                   </td>
-                  <td className="diary__balance">{balance === null ? '' : String(balance)}</td>
+                  <td className={`diary__balance ${textTone(DiaryEngine.balanceTone(balance))}`.trim()}>
+                    {balance === null ? '' : String(balance)}
+                  </td>
                   <td>
                     <input
                       className="input diary__input"
@@ -112,7 +127,7 @@ export function ProgressDiary({
         </div>
         <button
           type="button"
-          className="diary__total diary__total--button"
+          className={`diary__total diary__total--button ${periodToneClass}`.trim()}
           aria-label={`За период: ${rangeText}`}
           onClick={() => setEditingPeriod(true)}
         >
@@ -128,7 +143,7 @@ export function ProgressDiary({
         <DiaryPeriodDialog
           from={period.from}
           to={period.to}
-          fallback={fallbackRange}
+          fallback={periodRange}
           onClose={() => setEditingPeriod(false)}
           onApply={(from, to) => {
             setPeriod({ from, to })

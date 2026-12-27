@@ -48,19 +48,47 @@ describe('DiaryEngine', () => {
     expect(DiaryEngine.periodBalance(entries, today, null, null)).toBe(70)
   })
 
-  test('дни дневника идут от сегодняшнего вниз', () => {
+  test('дни дневника идут сверху вниз от прошлого к сегодняшнему', () => {
     const today = localDate(2026, 11, 11)
     const days = DiaryEngine.days([entry('2026-11-10', 500, 2000), entry('2026-11-08', 200, 1600)], today)
 
     expect(days.map((day) => day.date)).toEqual([
-      '2026-11-11',
-      '2026-11-10',
-      '2026-11-09',
       '2026-11-08',
+      '2026-11-09',
+      '2026-11-10',
+      '2026-11-11',
     ])
-    expect(days[0]!.entry).toBeNull()
-    expect(days[1]!.entry).not.toBeNull()
-    expect(days[2]!.entry).toBeNull()
-    expect(days[3]!.entry).not.toBeNull()
+    expect(days[0]!.entry).not.toBeNull()
+    expect(days[1]!.entry).toBeNull()
+    expect(days[2]!.entry).not.toBeNull()
+    expect(days[3]!.entry).toBeNull()
+  })
+
+  test('расход меньше 700 подсвечивается красным, больше 700 — зелёным', () => {
+    expect(DiaryEngine.expenseTone(699)).toBe('RED')
+    expect(DiaryEngine.expenseTone(700)).toBeNull()
+    expect(DiaryEngine.expenseTone(701)).toBe('GREEN')
+    expect(DiaryEngine.expenseTone(null)).toBeNull()
+  })
+
+  test('приход больше 2300 подсвечивается красным, меньше 2300 — зелёным', () => {
+    expect(DiaryEngine.intakeTone(2301)).toBe('RED')
+    expect(DiaryEngine.intakeTone(2300)).toBeNull()
+    expect(DiaryEngine.intakeTone(2299)).toBe('GREEN')
+    expect(DiaryEngine.intakeTone(null)).toBeNull()
+  })
+
+  test('отрицательный баланс выделяется зелёным, положительный больше 300 — красным', () => {
+    expect(DiaryEngine.balanceTone(-1)).toBe('GREEN')
+    expect(DiaryEngine.balanceTone(0)).toBeNull()
+    expect(DiaryEngine.balanceTone(300)).toBeNull()
+    expect(DiaryEngine.balanceTone(301)).toBe('RED')
+  })
+
+  test('ячейка «За период» подсвечивается по знаку баланса', () => {
+    expect(DiaryEngine.periodTone(-1)).toBe('GREEN')
+    expect(DiaryEngine.periodTone(0)).toBeNull()
+    expect(DiaryEngine.periodTone(1)).toBe('RED')
+    expect(DiaryEngine.periodTone(null)).toBeNull()
   })
 })
