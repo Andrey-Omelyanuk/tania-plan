@@ -10,6 +10,7 @@ import {
   parseLocalDate,
   type DayOverride,
   type DayView,
+  type DiaryEntry,
   type Horizon,
   type Importance,
   type PlannerSettings,
@@ -48,6 +49,7 @@ export function deserialize(text: string): PlannerData {
     entries: list(raw.entries).flatMap((e) => optional(readEntry(e))),
     templates: list(raw.templates).flatMap((t) => optional(readTemplate(t))),
     schedules: list(raw.schedules).flatMap((s) => optional(readSchedule(s))),
+    diaryEntries: list(raw.diaryEntries).flatMap((e) => optional(readDiaryEntry(e))),
     settings: readSettings(raw.settings),
     dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
   }
@@ -125,6 +127,22 @@ function readSchedule(value: unknown): ScheduleRule | null {
     enabled: value.enabled === true,
     lastGeneratedDate: parseLocalDate(str(value.lastGeneratedDate)),
     createdAtMillis: int(value.createdAtMillis) ?? 0,
+  }
+}
+
+function readDiaryEntry(value: unknown): DiaryEntry | null {
+  if (!isObject(value)) return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  const nonNegative = (raw: unknown): number | null => {
+    const number = int(raw)
+    return number !== null && number >= 0 ? number : null
+  }
+  return {
+    date,
+    expenditure: nonNegative(value.expenditure),
+    intake: nonNegative(value.intake),
+    comment: typeof value.comment === 'string' ? value.comment : '',
   }
 }
 

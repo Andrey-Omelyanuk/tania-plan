@@ -1,10 +1,12 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { StatisticsEngine, type LocalDate, type PeriodType } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
 import { DateNav, ProgressBar, Segmented, StatCard } from '../components'
 import { PERIOD_LABEL, formatMinutes, formatPoints, periodLabel, shiftDate } from '../format'
+import { ProgressDiary, type DiaryFields } from './ProgressDiary'
 
 const PERIODS: PeriodType[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
+type StatsSection = 'STATS' | 'DIARY'
 
 export function StatsScreen({
   date,
@@ -13,6 +15,7 @@ export function StatsScreen({
   period,
   onPeriodChange,
   onDateChange,
+  onDiaryEntryChange,
 }: {
   date: LocalDate
   today: LocalDate
@@ -20,7 +23,9 @@ export function StatsScreen({
   period: PeriodType
   onPeriodChange: (period: PeriodType) => void
   onDateChange: (date: LocalDate) => void
+  onDiaryEntryChange: (date: LocalDate, entry: DiaryFields) => void
 }) {
+  const [section, setSection] = useState<StatsSection>('STATS')
   const stats = useMemo(
     () => StatisticsEngine.forPeriod({ tasks: data.tasks, entries: data.entries, period, anchor: date }),
     [data.tasks, data.entries, period, date],
@@ -31,30 +36,50 @@ export function StatsScreen({
     <div className="screen">
       <header className="screen__header">
         <Segmented
-          label="Период"
-          options={PERIODS.map((p) => [p, PERIOD_LABEL[p]] as const)}
-          value={period}
-          onChange={onPeriodChange}
+          label="Раздел статистики"
+          options={[
+            ['STATS', 'Статистика'],
+            ['DIARY', 'Дневник прогресса'],
+          ]}
+          value={section}
+          onChange={setSection}
         />
-        <DateNav
-          label={periodLabel(date, period, today)}
-          onPrevious={() => onDateChange(shiftDate(date, period, -1))}
-          onNext={() => onDateChange(shiftDate(date, period, 1))}
-        />
+        {section === 'STATS' && (
+          <>
+            <Segmented
+              label="Период"
+              options={PERIODS.map((p) => [p, PERIOD_LABEL[p]] as const)}
+              value={period}
+              onChange={onPeriodChange}
+            />
+            <DateNav
+              label={periodLabel(date, period, today)}
+              onPrevious={() => onDateChange(shiftDate(date, period, -1))}
+              onNext={() => onDateChange(shiftDate(date, period, 1))}
+            />
+          </>
+        )}
       </header>
-      <div className="stats" data-testid="stats">
-        <StatCard title="Баллы" value={formatPoints(stats.points)} accent />
-        <StatCard title="Выполнено" value={`${stats.completedTasks}/${stats.totalTasks}`} />
-        <StatCard title="План" value={formatMinutes(stats.plannedMinutes)} />
-        <StatCard title="Факт" value={formatMinutes(stats.actualMinutes)} />
-      </div>
-      <section className="panel">
-        <div className="panel__title">План и факт</div>
-        <ProgressBar percent={ratio} label="Факт от плана" />
-        <div className="panel__text">
-          Факт {formatMinutes(stats.actualMinutes)} из плана {formatMinutes(stats.plannedMinutes)}
-        </div>
-      </section>
+
+      {section === 'STATS' ? (
+        <>
+          <div className="stats" data-testid="stats">
+            <StatCard title="Баллы" value={formatPoints(stats.points)} accent />
+            <StatCard title="Выполнено" value={`${stats.completedTasks}/${stats.totalTasks}`} />
+            <StatCard title="План" value={formatMinutes(stats.plannedMinutes)} />
+            <StatCard title="Факт" value={formatMinutes(stats.actualMinutes)} />
+          </div>
+          <section className="panel">
+            <div className="panel__title">План и факт</div>
+            <ProgressBar percent={ratio} label="Факт от плана" />
+            <div className="panel__text">
+              Факт {formatMinutes(stats.actualMinutes)} из плана {formatMinutes(stats.plannedMinutes)}
+            </div>
+          </section>
+        </>
+      ) : (
+        <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />
+      )}
     </div>
   )
 }

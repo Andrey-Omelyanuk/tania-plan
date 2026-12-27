@@ -1548,6 +1548,130 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* ---------- Progress diary ---------- */
+
+.diary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.diary__table-wrap {
+  flex: 1 1 480px;
+  min-width: 0;
+  overflow-x: auto;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.diary__table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: 13px;
+}
+
+.diary__table th,
+.diary__table td {
+  padding: 6px 4px;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.diary__table th:nth-child(1) {
+  width: 72px;
+}
+
+.diary__table th:nth-child(2),
+.diary__table th:nth-child(3) {
+  width: 66px;
+}
+
+.diary__table th:nth-child(4) {
+  width: 60px;
+}
+
+.diary__table thead th {
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+
+.diary__table tbody tr:last-child td {
+  border-bottom: none;
+}
+
+.diary__date {
+  color: var(--text-2);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.diary__input {
+  min-height: 34px;
+  padding: 4px 6px;
+  border-radius: 8px;
+  font-size: 13px;
+}
+
+.diary__balance {
+  font-size: 13px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.diary__summary {
+  flex: 0 0 160px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.diary__total {
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.diary__total-title {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 650;
+}
+
+.diary__total-value {
+  min-height: 30px;
+  margin-top: 4px;
+  font-size: 24px;
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+@media (max-width: 620px) {
+  .diary__summary {
+    order: -1;
+    flex: 1 1 100%;
+    flex-direction: row;
+  }
+
+  .diary__summary .diary__total {
+    flex: 1;
+  }
+
+  .diary__table-wrap {
+    flex-basis: 100%;
+  }
+}
+
 /* ---------- Sheets ---------- */
 
 .sheet-backdrop {

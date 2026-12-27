@@ -237,6 +237,18 @@ export class PlannerRepository {
     return result.tasks.length
   }
 
+  setDiaryEntry(
+    date: LocalDate,
+    entry: { expenditure: number | null; intake: number | null; comment: string },
+  ): void {
+    const others = this.current.diaryEntries.filter((item) => item.date !== date)
+    const empty = entry.expenditure === null && entry.intake === null && entry.comment.trim() === ''
+    const diaryEntries = empty
+      ? others
+      : [...others, { date, ...entry }].sort((a, b) => a.date.localeCompare(b.date))
+    this.persist({ ...this.current, diaryEntries })
+  }
+
   applyTemplate(templateId: string, date: LocalDate): void {
     const template = this.current.templates.find((t) => t.id === templateId)
     if (!template) return

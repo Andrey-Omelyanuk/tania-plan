@@ -207,7 +207,15 @@ export function App() {
           />
         )}
         {tab === 'STATS' && (
-          <StatsScreen date={date} today={today} data={data} period={statsPeriod} onPeriodChange={setStatsPeriod} onDateChange={setDate} />
+          <StatsScreen
+            date={date}
+            today={today}
+            data={data}
+            period={statsPeriod}
+            onPeriodChange={setStatsPeriod}
+            onDateChange={setDate}
+            onDiaryEntryChange={(entryDate, entry) => repository.setDiaryEntry(entryDate, entry)}
+          />
         )}
         {tab === 'SETTINGS' && (
           <SettingsScreen
