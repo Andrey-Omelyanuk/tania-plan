@@ -9,6 +9,12 @@ async function openDiary(page: Page) {
 const table = (page: Page) => page.getByRole('table', { name: 'Дневник прогресса' })
 const row = (page: Page, date: string) => table(page).locator(`tr[data-date="${date}"]`)
 
+async function enterDay(page: Page, date: string, label: string, expenditure: string, intake: string) {
+  const day = row(page, date)
+  await day.getByLabel(`Расход калорий за ${label}`).fill(expenditure)
+  await day.getByLabel(`Приход калорий за ${label}`).fill(intake)
+}
+
 test('в статистике есть вкладка «Дневник прогресса»', async ({ page }) => {
   await openApp(page)
   await openTab(page, 'Статистика')
@@ -23,7 +29,16 @@ test('в статистике есть вкладка «Дневник прог�
   await expect(table(page).locator('thead')).toContainText('Баланс')
   await expect(table(page).locator('thead')).toContainText('Комментарий')
   await expect(page.getByText('Общий баланс')).toBeVisible()
-  await expect(page.getByText('За 7 дней')).toBeVisible()
+  await expect(page.getByRole('button', { name: /За период/ })).toBeVisible()
+  await expect(page.getByText('За 7 дней')).toHaveCount(0)
+})
+
+test('в дневнике вместо «За 7 дней» показан «За период»', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+
+  await expect(page.getByRole('button', { name: /За период/ })).toBeVisible()
+  await expect(page.getByText('За 7 дней')).toHaveCount(0)
 })
 
 test('дневник показывает сегодняшнюю дату первой строкой', async ({ page }) => {
@@ -31,9 +46,27 @@ test('дневник показывает сегодняшнюю дату пер
   await openDiary(page)
 
   const rows = table(page).locator('tbody tr')
-  await expect(rows).toHaveCount(1)
   await expect(rows.first()).toHaveAttribute('data-date', '2026-11-09')
-  await expect(rows.first()).toContainText('9 ноября 2026')
+  await expect(rows.first().locator('.diary__date')).toHaveText('09.11.2026')
+})
+
+test('дневник начинает историю с двух дней до сегодняшнего', async ({ page }) => {
+  await openApp(page, new Date('2026-12-27T08:00:00+03:00'))
+  await openDiary(page)
+
+  const rows = table(page).locator('tbody tr')
+  await expect(rows).toHaveCount(3)
+  await expect(rows.nth(0)).toHaveAttribute('data-date', '2026-12-27')
+  await expect(rows.nth(1)).toHaveAttribute('data-date', '2026-12-26')
+  await expect(rows.nth(2)).toHaveAttribute('data-date', '2026-12-25')
+})
+
+test('дата в дневнике показана числом месяцем и годом', async ({ page }) => {
+  await openApp(page, new Date('2026-12-27T08:00:00+03:00'))
+  await openDiary(page)
+  const cells = table(page).locator('.diary__date')
+
+  await expect(cells).toHaveText(['27.12.2026', '26.12.2026', '25.12.2026'])
 })
 
 test('дневник считает баланс как приход минус 1273 и расход', async ({ page }) => {
@@ -46,7 +79,7 @@ test('дневник считает баланс как приход минус 
 
   await expect(today.locator('.diary__balance')).toHaveText('227')
   await expect(page.getByTestId('diary-total')).toHaveText('227')
-  await expect(page.getByTestId('diary-week')).toHaveText('227')
+  await expect(page.getByTestId('diary-period')).toHaveText('227')
 })
 
 test('без прихода или расхода баланс не показывается', async ({ page }) => {
@@ -94,33 +127,85 @@ test('записи дневника сохраняются после перез
   await expect(reloaded.getByLabel('Комментарий за 9 ноября 2026')).toHaveValue('Хороший день')
   await expect(reloaded.locator('.diary__balance')).toHaveText('227')
   await expect(page.getByTestId('diary-total')).toHaveText('227')
-  await expect(page.getByTestId('diary-week')).toHaveText('227')
+  await expect(page.getByTestId('diary-period')).toHaveText('227')
 })
 
-test('дневник показывает общий баланс и баланс за 7 дней', async ({ page }) => {
+test('без выбранных дат баланс за период считается за последние 7 дней', async ({ page }) => {
   await openApp(page)
   await openDiary(page)
-  let today = row(page, '2026-11-09')
-  await today.getByLabel('Расход калорий за 9 ноября 2026').fill('500')
-  await today.getByLabel('Приход калорий за 9 ноября 2026').fill('2000')
+  await enterDay(page, '2026-11-09', '9 ноября 2026', '500', '2000')
+
+  await page.getByRole('button', { name: /За период/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'За период' })
+  await expect(dialog.getByLabel('От')).toHaveValue('')
+  await expect(dialog.getByLabel('До')).toHaveValue('')
+  await dialog.getByRole('button', { name: 'Применить' }).click()
+
+  await expect(page.getByTestId('diary-period')).toHaveText('227')
+})
+
+test('нажатие на «За период» открывает выбор дат от и до', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+  await page.getByRole('button', { name: /За период/ }).click()
+
+  const dialog = page.getByRole('dialog', { name: 'За период' })
+  await expect(dialog).toBeVisible()
+  await expect(dialog.getByLabel('От')).toBeVisible()
+  await expect(dialog.getByLabel('До')).toBeVisible()
+})
+
+test('выбранный период меняет баланс за период', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+  await enterDay(page, '2026-11-09', '9 ноября 2026', '500', '2000')
 
   await page.clock.setFixedTime(new Date('2026-11-15T08:00:00+03:00'))
   await page.reload()
   await openDiary(page)
-  today = row(page, '2026-11-15')
-  await today.getByLabel('Расход калорий за 15 ноября 2026').fill('200')
-  await today.getByLabel('Приход калорий за 15 ноября 2026').fill('1500')
-  await expect(page.getByTestId('diary-total')).toHaveText('254')
-  await expect(page.getByTestId('diary-week')).toHaveText('254')
+  await enterDay(page, '2026-11-15', '15 ноября 2026', '200', '1500')
+  await expect(page.getByTestId('diary-period')).toHaveText('254')
 
   await page.clock.setFixedTime(new Date('2026-11-17T08:00:00+03:00'))
   await page.reload()
   await openDiary(page)
-  today = row(page, '2026-11-17')
-  await today.getByLabel('Расход калорий за 17 ноября 2026').fill('300')
-  await today.getByLabel('Приход калорий за 17 ноября 2026').fill('1000')
-
+  await enterDay(page, '2026-11-17', '17 ноября 2026', '300', '1000')
   await expect(page.getByTestId('diary-total')).toHaveText('-319')
-  await expect(page.getByTestId('diary-week')).toHaveText('-546')
+  await expect(page.getByTestId('diary-period')).toHaveText('-546')
+
+  await page.getByRole('button', { name: /За период/ }).click()
+  const dialog = page.getByRole('dialog', { name: 'За период' })
+  await dialog.getByLabel('От').fill('2026-11-09')
+  await dialog.getByLabel('До').fill('2026-11-15')
+  await dialog.getByRole('button', { name: 'Применить' }).click()
+
+  await expect(page.getByTestId('diary-period')).toHaveText('254')
+  await expect(row(page, '2026-11-09').locator('.diary__balance')).toHaveText('227')
+
+  await page.getByRole('button', { name: /За период/ }).click()
+  const reset = page.getByRole('dialog', { name: 'За период' })
+  await reset.getByRole('button', { name: 'Последние 7 дней' }).click()
+  await reset.getByRole('button', { name: 'Применить' }).click()
+  await expect(page.getByTestId('diary-period')).toHaveText('-546')
+})
+
+test('дневник показывает общий баланс и баланс за период', async ({ page }) => {
+  await openApp(page)
+  await openDiary(page)
+  await enterDay(page, '2026-11-09', '9 ноября 2026', '500', '2000')
+
+  await page.clock.setFixedTime(new Date('2026-11-15T08:00:00+03:00'))
+  await page.reload()
+  await openDiary(page)
+  await enterDay(page, '2026-11-15', '15 ноября 2026', '200', '1500')
+  await expect(page.getByTestId('diary-total')).toHaveText('254')
+  await expect(page.getByTestId('diary-period')).toHaveText('254')
+
+  await page.clock.setFixedTime(new Date('2026-11-17T08:00:00+03:00'))
+  await page.reload()
+  await openDiary(page)
+  await enterDay(page, '2026-11-17', '17 ноября 2026', '300', '1000')
+  await expect(page.getByTestId('diary-total')).toHaveText('-319')
+  await expect(page.getByTestId('diary-period')).toHaveText('-546')
   await expect(row(page, '2026-11-09').locator('.diary__balance')).toHaveText('227')
 })

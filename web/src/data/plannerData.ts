@@ -1,5 +1,6 @@
 import {
   DEFAULT_SETTINGS,
+  type DayMoodEntry,
   type DayOverride,
   type DiaryEntry,
   type PlannerSettings,
@@ -17,6 +18,7 @@ export interface PlannerData {
   readonly templates: TaskTemplate[]
   readonly schedules: ScheduleRule[]
   readonly diaryEntries: DiaryEntry[]
+  readonly dayMoods: DayMoodEntry[]
   readonly settings: PlannerSettings
   readonly dayOverrides: DayOverride[]
 }
@@ -28,6 +30,7 @@ export const EMPTY_DATA: PlannerData = {
   templates: [],
   schedules: [],
   diaryEntries: [],
+  dayMoods: [],
   settings: DEFAULT_SETTINGS,
   dayOverrides: [],
 }

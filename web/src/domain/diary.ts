@@ -15,6 +15,11 @@ export interface DiaryDay {
   readonly entry: DiaryEntry | null
 }
 
+export interface DiaryPeriod {
+  readonly from: LocalDate
+  readonly to: LocalDate
+}
+
 export const DiaryEngine = {
   /** Balance appears only when both intake and expenditure are filled. */
   balance(entry: DiaryEntry): number | null {
@@ -34,17 +39,38 @@ export const DiaryEngine = {
     return count === 0 ? null : sum
   },
 
-  /** Rolling seven calendar days ending today. */
-  weekBalance(entries: readonly DiaryEntry[], today: LocalDate): number | null {
-    const start = plusDays(today, -6)
-    return DiaryEngine.sumBalance(entries.filter((entry) => entry.date >= start && entry.date <= today))
+  /** No chosen dates means the rolling seven calendar days ending today. */
+  resolvePeriod(today: LocalDate, from: LocalDate | null, to: LocalDate | null): DiaryPeriod {
+    if (from === null || to === null) return { from: plusDays(today, -6), to: today }
+    return { from, to }
   },
 
-  /** Rows from today down to the earliest entry (or just today while the diary is empty). */
+  periodBalance(
+    entries: readonly DiaryEntry[],
+    today: LocalDate,
+    from: LocalDate | null,
+    to: LocalDate | null,
+  ): number | null {
+    const period = DiaryEngine.resolvePeriod(today, from, to)
+    return DiaryEngine.sumBalance(
+      entries.filter((entry) => entry.date >= period.from && entry.date <= period.to),
+    )
+  },
+
+  /** Rolling seven calendar days ending today. */
+  weekBalance(entries: readonly DiaryEntry[], today: LocalDate): number | null {
+    return DiaryEngine.periodBalance(entries, today, null, null)
+  },
+
+  /** Rows from today down to the earliest entry, but at least two days before today. */
   days(entries: readonly DiaryEntry[], today: LocalDate): DiaryDay[] {
     const byDate = new Map(entries.map((entry) => [entry.date, entry]))
     const earliest =
-      minDate([...entries.filter((entry) => entry.date <= today).map((entry) => entry.date), today]) ?? today
+      minDate([
+        ...entries.filter((entry) => entry.date <= today).map((entry) => entry.date),
+        plusDays(today, -2),
+        today,
+      ]) ?? today
     const days: DiaryDay[] = []
     let cursor = today
     let guard = 0

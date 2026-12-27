@@ -46,6 +46,11 @@ export function fullDate(date: LocalDate): string {
   return `${dayMonth(date)} ${year}`
 }
 
+export function numericDate(date: LocalDate): string {
+  const { year, month, day } = dateParts(date)
+  return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}.${year}`
+}
+
 export function relativeDayName(date: LocalDate, today: LocalDate): string | null {
   if (date === today) return 'Сегодня'
   if (date === plusDays(today, 1)) return 'Завтра'

@@ -2,12 +2,15 @@
 // Unknown keys are ignored and missing ones get defaults, so a file saved by an older or newer
 // version of the app still loads.
 import {
+  DAY_MOODS,
   DAY_VIEWS,
   DEFAULT_SETTINGS,
   HORIZONS,
   IMPORTANCES,
   REPEAT_FREQUENCIES,
   parseLocalDate,
+  type DayMood,
+  type DayMoodEntry,
   type DayOverride,
   type DayView,
   type DiaryEntry,
@@ -50,6 +53,7 @@ export function deserialize(text: string): PlannerData {
     templates: list(raw.templates).flatMap((t) => optional(readTemplate(t))),
     schedules: list(raw.schedules).flatMap((s) => optional(readSchedule(s))),
     diaryEntries: list(raw.diaryEntries).flatMap((e) => optional(readDiaryEntry(e))),
+    dayMoods: list(raw.dayMoods).flatMap((m) => optional(readDayMood(m))),
     settings: readSettings(raw.settings),
     dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
   }
@@ -144,6 +148,13 @@ function readDiaryEntry(value: unknown): DiaryEntry | null {
     intake: nonNegative(value.intake),
     comment: typeof value.comment === 'string' ? value.comment : '',
   }
+}
+
+function readDayMood(value: unknown): DayMoodEntry | null {
+  if (!isObject(value)) return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  return { date, mood: oneOf<DayMood>(value.mood, DAY_MOODS, 'LOVE') }
 }
 
 function readSettings(value: unknown): PlannerSettings {

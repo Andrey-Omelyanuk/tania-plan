@@ -37,6 +37,17 @@ describe('DiaryEngine', () => {
     expect(DiaryEngine.weekBalance(entries, today)).toBe(50)
   })
 
+  test('дневник суммирует баланс за выбранный период', () => {
+    const today = localDate(2026, 11, 17)
+    const entries = [
+      entry('2026-11-09', 0, 1273 + 20),
+      entry('2026-11-15', 0, 1273 + 30),
+      entry('2026-11-17', 0, 1273 + 40),
+    ]
+    expect(DiaryEngine.periodBalance(entries, today, localDate(2026, 11, 9), localDate(2026, 11, 15))).toBe(50)
+    expect(DiaryEngine.periodBalance(entries, today, null, null)).toBe(70)
+  })
+
   test('дни дневника идут от сегодняшнего вниз', () => {
     const today = localDate(2026, 11, 11)
     const days = DiaryEngine.days([entry('2026-11-10', 500, 2000), entry('2026-11-08', 200, 1600)], today)

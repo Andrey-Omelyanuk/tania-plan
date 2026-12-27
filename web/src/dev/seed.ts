@@ -203,6 +203,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
     templates,
     schedules: [],
     diaryEntries: [],
+    dayMoods: [],
     settings: DEFAULT_SETTINGS,
     dayOverrides: todayOverride(tasks, today),
   }

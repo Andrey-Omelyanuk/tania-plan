@@ -89,6 +89,7 @@ describe('PlannerRepository', () => {
     expect(repo.data.dayOverrides).toEqual([{ date: '2026-11-10', wakeMinute: 540, sleepMinute: null }])
     expect(repo.data.schedules).toEqual([])
     expect(repo.data.diaryEntries).toEqual([])
+    expect(repo.data.dayMoods).toEqual([])
   })
 
   test('выгруженный файл загружается обратно без потерь', () => {
@@ -142,6 +143,16 @@ describe('PlannerRepository', () => {
 
     repo.setDiaryEntry(date, { expenditure: null, intake: null, comment: '   ' })
     expect(repo.data.diaryEntries).toEqual([])
+  })
+
+  test('настроение дня сохраняется и снимается', () => {
+    const repo = repository()
+    repo.setDayMood(date, 'JOY')
+    expect(repo.data.dayMoods).toEqual([{ date, mood: 'JOY' }])
+    repo.setDayMood(date, 'LOVE')
+    expect(repo.data.dayMoods).toEqual([{ date, mood: 'LOVE' }])
+    repo.setDayMood(date, null)
+    expect(repo.data.dayMoods).toEqual([])
   })
 
   test('расписание создаёт задачу на сегодня и не дублирует её', () => {

@@ -1,11 +1,17 @@
-import { useMemo } from 'react'
-import { DiaryEngine, type DiaryEntry, type LocalDate } from '../../domain'
-import { fullDate } from '../format'
+import { useMemo, useState } from 'react'
+import { DiaryEngine, parseLocalDate, type DiaryEntry, type LocalDate } from '../../domain'
+import { Field, Sheet } from '../components'
+import { fullDate, numericDate } from '../format'
 
 export interface DiaryFields {
   expenditure: number | null
   intake: number | null
   comment: string
+}
+
+interface PeriodSelection {
+  from: LocalDate | null
+  to: LocalDate | null
 }
 
 export function ProgressDiary({
@@ -17,9 +23,17 @@ export function ProgressDiary({
   today: LocalDate
   onEntryChange: (date: LocalDate, entry: DiaryFields) => void
 }) {
+  const [period, setPeriod] = useState<PeriodSelection>({ from: null, to: null })
+  const [editingPeriod, setEditingPeriod] = useState(false)
   const days = useMemo(() => DiaryEngine.days(entries, today), [entries, today])
   const total = useMemo(() => DiaryEngine.sumBalance(entries), [entries])
-  const week = useMemo(() => DiaryEngine.weekBalance(entries, today), [entries, today])
+  const periodBalance = useMemo(
+    () => DiaryEngine.periodBalance(entries, today, period.from, period.to),
+    [entries, today, period],
+  )
+  const fallbackRange = DiaryEngine.resolvePeriod(today, null, null)
+  const rangeText =
+    period.from && period.to ? `${numericDate(period.from)} – ${numericDate(period.to)}` : 'последние 7 дней'
 
   return (
     <div className="diary">
@@ -51,7 +65,7 @@ export function ProgressDiary({
               }
               return (
                 <tr key={date} data-date={date}>
-                  <td className="diary__date">{label}</td>
+                  <td className="diary__date">{numericDate(date)}</td>
                   <td>
                     <input
                       className="input diary__input"
@@ -96,13 +110,124 @@ export function ProgressDiary({
             {total === null ? '' : String(total)}
           </div>
         </div>
-        <div className="diary__total">
-          <div className="diary__total-title">За 7 дней</div>
-          <div className="diary__total-value" data-testid="diary-week">
-            {week === null ? '' : String(week)}
-          </div>
-        </div>
+        <button
+          type="button"
+          className="diary__total diary__total--button"
+          aria-label={`За период: ${rangeText}`}
+          onClick={() => setEditingPeriod(true)}
+        >
+          <span className="diary__total-title">За период</span>
+          <span className="diary__total-value" data-testid="diary-period">
+            {periodBalance === null ? '' : String(periodBalance)}
+          </span>
+          <span className="diary__total-range">{rangeText}</span>
+        </button>
       </aside>
+
+      {editingPeriod && (
+        <DiaryPeriodDialog
+          from={period.from}
+          to={period.to}
+          fallback={fallbackRange}
+          onClose={() => setEditingPeriod(false)}
+          onApply={(from, to) => {
+            setPeriod({ from, to })
+            setEditingPeriod(false)
+          }}
+        />
+      )}
     </div>
+  )
+}
+
+function DiaryPeriodDialog({
+  from,
+  to,
+  fallback,
+  onClose,
+  onApply,
+}: {
+  from: LocalDate | null
+  to: LocalDate | null
+  fallback: { from: LocalDate; to: LocalDate }
+  onClose: () => void
+  onApply: (from: LocalDate | null, to: LocalDate | null) => void
+}) {
+  const [fromText, setFromText] = useState(from ?? '')
+  const [toText, setToText] = useState(to ?? '')
+  const [error, setError] = useState<string | null>(null)
+
+  const submit = () => {
+    if (!fromText && !toText) return onApply(null, null)
+    if (!fromText || !toText) return setError('Укажите обе даты или оставьте пустыми')
+    const start = parseLocalDate(fromText)
+    const end = parseLocalDate(toText)
+    if (!start || !end) return setError('Укажите корректные даты')
+    if (start > end) return setError('Начало периода позже конца')
+    onApply(start, end)
+  }
+
+  return (
+    <Sheet
+      open
+      title="За период"
+      onClose={onClose}
+      footer={
+        <>
+          <button type="button" className="button" onClick={onClose}>
+            Отмена
+          </button>
+          <button type="button" className="button button--primary" onClick={submit}>
+            Применить
+          </button>
+        </>
+      }
+    >
+      <p className="sheet__text">
+        Если даты не выбраны, берутся последние 7 дней: {numericDate(fallback.from)} – {numericDate(fallback.to)}.
+      </p>
+      <div className="row-fields">
+        <Field label="От">
+          <input
+            className="input"
+            type="date"
+            value={fromText}
+            onChange={(event) => {
+              setFromText(event.target.value)
+              setError(null)
+            }}
+          />
+        </Field>
+        <Field label="До">
+          <input
+            className="input"
+            type="date"
+            value={toText}
+            onChange={(event) => {
+              setToText(event.target.value)
+              setError(null)
+            }}
+          />
+        </Field>
+      </div>
+      {(fromText || toText) && (
+        <button
+          type="button"
+          className="text-button"
+          onClick={() => {
+            setFromText('')
+            setToText('')
+            setError(null)
+          }}
+        >
+          Последние 7 дней
+        </button>
+      )}
+      {error && (
+        <div className="form__error" role="alert">
+          {error}
+        </div>
+      )}
+    </Sheet>
   )
 }

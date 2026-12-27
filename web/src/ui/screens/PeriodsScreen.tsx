@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react'
 import {
+  DAY_MOODS,
+  DAY_MOOD_EMOJI,
+  DAY_MOOD_LABEL,
   DayTiles,
   HORIZONS,
   PeriodCalendar,
@@ -10,6 +13,7 @@ import {
   formatMinuteOfDay,
   horizonToPeriodType,
   isActive,
+  type DayMood,
   type DayTile,
   type Horizon,
   type LocalDate,
@@ -53,6 +57,7 @@ export function PeriodsScreen({
   onCompleteTasks,
   onMoveTasks,
   onMergeTasks,
+  onSetDayMood,
 }: {
   date: LocalDate
   today: LocalDate
@@ -68,9 +73,12 @@ export function PeriodsScreen({
   onCompleteTasks: (taskIds: string[]) => void
   onMoveTasks: (taskIds: string[], date: LocalDate) => void
   onMergeTasks: (taskIds: string[]) => void
+  onSetDayMood: (date: LocalDate, mood: DayMood | null) => void
 }) {
   const period = horizonToPeriodType(horizon)
   const [moving, setMoving] = useState(false)
+  const moods = useMemo(() => new Map(data.dayMoods.map((entry) => [entry.date, entry.mood])), [data.dayMoods])
+  const moodOf = (day: LocalDate): DayMood | null => moods.get(day) ?? null
   // Paging and switching the horizon drop the selection. The date is shared with other screens and
   // can change from there too, so a selection also counts only inside the period it was picked in.
   const periodKey = `${horizon}:${Periods.range(period, date).start}`
@@ -104,7 +112,7 @@ export function PeriodsScreen({
       ? GENERAL_TITLE[horizon]
       : periodLabel(selected, horizon === 'YEAR' ? 'MONTH' : 'DAY', today)
 
-  const cellProps = { today, selected, onToggle: toggle, countOf }
+  const cellProps = { today, selected, onToggle: toggle, countOf, moodOf }
 
   return (
     <div className={taskSelection.active ? 'screen screen--selecting' : 'screen'}>
@@ -178,6 +186,27 @@ export function PeriodsScreen({
               >
                 <span className="calendar__month-name">{monthName(month)}</span>
                 <span className="calendar__count">{count > 0 ? count : ''}</span>
+              </button>
+            )
+          })}
+        </div>
+      )}
+
+      {horizon === 'MONTH' && selected !== null && (
+        <div className="mood-picker" role="group" aria-label="Настроение дня">
+          <span className="mood-picker__label">Настроение дня</span>
+          {DAY_MOODS.map((moodOption) => {
+            const activeMood = moodOf(selected) === moodOption
+            return (
+              <button
+                type="button"
+                key={moodOption}
+                className={activeMood ? 'mood-button is-active' : 'mood-button'}
+                aria-label={DAY_MOOD_LABEL[moodOption]}
+                aria-pressed={activeMood}
+                onClick={() => onSetDayMood(selected, activeMood ? null : moodOption)}
+              >
+                {DAY_MOOD_EMOJI[moodOption]}
               </button>
             )
           })}
@@ -328,6 +357,7 @@ function DayCell({
   withWeekday = false,
   onToggle,
   countOf,
+  moodOf,
 }: {
   day: LocalDate
   today: LocalDate
@@ -335,17 +365,24 @@ function DayCell({
   withWeekday?: boolean
   onToggle: (day: LocalDate) => void
   countOf: (day: LocalDate) => number
+  moodOf: (day: LocalDate) => DayMood | null
 }) {
   const count = countOf(day)
+  const mood = moodOf(day)
   return (
     <button
       type="button"
       className={['calendar__cell', 'calendar__day', day === today ? 'is-today' : '', selected === day ? 'is-selected' : ''].join(' ')}
       aria-current={day === today ? 'date' : undefined}
       aria-pressed={selected === day}
-      aria-label={`${dayMonth(day)}, ${weekday(day)}, ${pluralTasks(count)}`}
+      aria-label={`${dayMonth(day)}, ${weekday(day)}, ${pluralTasks(count)}${mood ? `, ${DAY_MOOD_LABEL[mood]}` : ''}`}
       onClick={() => onToggle(day)}
     >
+      {mood && (
+        <span className="calendar__mood" data-testid="calendar-mood" aria-hidden="true">
+          {DAY_MOOD_EMOJI[mood]}
+        </span>
+      )}
       {withWeekday && <span className="calendar__weekday">{weekdayShort(day)}</span>}
       <span className="calendar__number">{dateParts(day).day}</span>
       <span className="calendar__count">{count > 0 ? count : ''}</span>

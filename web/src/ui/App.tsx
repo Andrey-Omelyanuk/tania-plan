@@ -172,6 +172,7 @@ export function App() {
             onCompleteTasks={completeTasks}
             onMoveTasks={moveTasks}
             onMergeTasks={mergeTasks}
+            onSetDayMood={(moodDate, mood) => repository.setDayMood(moodDate, mood)}
           />
         )}
         {tab === 'TEMPLATES' && (

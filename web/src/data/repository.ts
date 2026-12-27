@@ -11,6 +11,7 @@ import {
   moveTask,
   systemTimeZone,
   type CompletionOutcome,
+  type DayMood,
   type LocalDate,
   type PlannerSettings,
   type ScheduleRule,
@@ -247,6 +248,12 @@ export class PlannerRepository {
       ? others
       : [...others, { date, ...entry }].sort((a, b) => a.date.localeCompare(b.date))
     this.persist({ ...this.current, diaryEntries })
+  }
+
+  setDayMood(date: LocalDate, mood: DayMood | null): void {
+    const others = this.current.dayMoods.filter((item) => item.date !== date)
+    const dayMoods = mood === null ? others : [...others, { date, mood }].sort((a, b) => a.date.localeCompare(b.date))
+    this.persist({ ...this.current, dayMoods })
   }
 
   applyTemplate(templateId: string, date: LocalDate): void {
