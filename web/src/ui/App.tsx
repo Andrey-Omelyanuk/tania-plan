@@ -6,7 +6,6 @@ import { Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
-import { TaskEditor } from './dialogs/TaskEditor'
 import { DayIcon, PeriodsIcon, SettingsIcon, StatsIcon, TemplatesIcon } from './icons'
 import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
 import { DayScreen } from './screens/DayScreen'
@@ -36,7 +35,6 @@ export function App() {
   const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
   const [statsPeriod, setStatsPeriod] = useState<PeriodType>('DAY')
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
-  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
   const [manualTaskId, setManualTaskId] = useState<string | null>(null)
   const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
   const [templateToDelete, setTemplateToDelete] = useState<string | null>(null)
@@ -73,7 +71,6 @@ export function App() {
   const removeTask = (taskId: string) => {
     repository.deleteTask(taskId)
     setDetailTaskId((id) => (id === taskId ? null : id))
-    setEditingTaskId((id) => (id === taskId ? null : id))
     notify('Задача удалена')
   }
 
@@ -105,7 +102,6 @@ export function App() {
   }
 
   const detailTask = detailTaskId ? data.tasks.find((t) => t.id === detailTaskId) ?? null : null
-  const editingTask = editingTaskId ? data.tasks.find((t) => t.id === editingTaskId) ?? null : null
   const manualTask = manualTaskId ? data.tasks.find((t) => t.id === manualTaskId) ?? null : null
   const templateTask = templateTaskId ? data.tasks.find((t) => t.id === templateTaskId) ?? null : null
 
@@ -198,9 +194,12 @@ export function App() {
 
       {detailTask && (
         <TaskDetailSheet
+          key={detailTask.id}
           task={detailTask}
           data={data}
           now={now}
+          defaultDate={date}
+          suggestedStart={suggestedStart()}
           onClose={() => setDetailTaskId(null)}
           onOpenTask={setDetailTaskId}
           onStartTracking={() => repository.startTracking(detailTask.id)}
@@ -222,22 +221,12 @@ export function App() {
               }),
             )
           }}
-          onEdit={() => setEditingTaskId(detailTask.id)}
-          onSaveTemplate={() => setTemplateTaskId(detailTask.id)}
-          onDelete={() => removeTask(detailTask.id)}
-        />
-      )}
-
-      {editingTask && (
-        <TaskEditor
-          task={editingTask}
-          defaultDate={date}
-          suggestedStart={suggestedStart()}
-          onClose={() => setEditingTaskId(null)}
           onSave={(task) => {
             repository.updateTask(task)
-            setEditingTaskId(null)
+            notify('Задача сохранена')
           }}
+          onSaveTemplate={() => setTemplateTaskId(detailTask.id)}
+          onDelete={() => removeTask(detailTask.id)}
         />
       )}
 

@@ -8,11 +8,11 @@ test('срок, план и факт скрыты в карточке под «�
   await quickAdd(page, 'Позвонить')
   const sheet = await openUnscheduledTask(page, 'Позвонить')
 
-  await expect(sheet.getByRole('button', { name: 'Изменить' })).toBeVisible()
+  await expect(sheet.getByLabel('Название')).toBeVisible()
   await expect(sheet.getByTestId('planned')).toBeHidden()
   await expect(sheet.getByTestId('actual')).toBeHidden()
-  await expect(sheet.getByText('Срок', { exact: true })).toBeHidden()
-  await expect(sheet.getByText('В плане', { exact: true })).toBeHidden()
+  await expect(sheet.locator('.detail__facts').getByText('Срок', { exact: true })).toBeHidden()
+  await expect(sheet.locator('.detail__facts').getByText('В плане', { exact: true })).toBeHidden()
 })
 
 test('нажатие на «Подробнее» показывает срок, план, факт и процент', async ({ page }) => {
@@ -22,7 +22,7 @@ test('нажатие на «Подробнее» показывает срок, 
 
   await sheet.locator('summary').click()
 
-  await expect(sheet.getByText('Срок', { exact: true })).toBeVisible()
+  await expect(sheet.locator('.detail__facts').getByText('Срок', { exact: true })).toBeVisible()
   await expect(sheet).toContainText('9 ноября 2026')
   await expect(sheet.getByTestId('planned')).toBeVisible()
   await expect(sheet.getByTestId('actual')).toBeVisible()
@@ -34,9 +34,12 @@ test('нажатие на задачу сразу показывает кноп�
   await quickAdd(page, 'Позвонить')
   const sheet = await openUnscheduledTask(page, 'Позвонить')
 
-  for (const name of ['Начать трекинг', 'Выполнено', 'Не выполнена', 'Изменить', 'Подзадача', 'В шаблон', 'Удалить']) {
+  for (const name of ['Начать трекинг', 'Подзадача', 'В шаблон', 'Удалить', 'Сохранить']) {
     await expect(sheet.getByRole('button', { name, exact: true })).toBeVisible()
   }
+  await expect(sheet.getByRole('button', { name: 'Изменить' })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Выполнено' })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: 'Не выполнена' })).toHaveCount(0)
 })
 
 test('у задачи в списке есть кнопки «Выполнить», «Не выполнена» и «Удалить» без открытия карточки', async ({ page }) => {

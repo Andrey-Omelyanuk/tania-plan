@@ -36,27 +36,24 @@ export interface TaskEdits {
   minutes?: number
 }
 
-/** Change fields of the task whose detail sheet is already open. */
+/** Change fields of the task whose sheet is open and save it. */
 export async function editTask(page: Page, sheet: Locator, edits: TaskEdits) {
-  await sheet.getByRole('button', { name: 'Изменить' }).click()
-  const form = page.getByRole('dialog', { name: 'Изменить задачу' })
-  await expect(form).toBeVisible()
   if (edits.importance) {
-    await form.getByRole('radiogroup', { name: 'Важность' }).getByRole('radio', { name: edits.importance, exact: true }).click()
+    await sheet.getByRole('radiogroup', { name: 'Важность' }).getByRole('radio', { name: edits.importance, exact: true }).click()
   }
   if (edits.horizon) {
-    await form.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: edits.horizon, exact: true }).click()
+    await sheet.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: edits.horizon, exact: true }).click()
   }
-  if (edits.due) await form.getByLabel('Срок').fill(edits.due)
+  if (edits.due) await sheet.getByLabel('Срок').fill(edits.due)
   if (edits.scheduledDate || edits.start) {
-    const toggle = form.getByRole('switch')
+    const toggle = sheet.getByRole('switch')
     if (!(await toggle.isChecked())) await toggle.check()
   }
-  if (edits.scheduledDate) await form.getByLabel('Дата в сетке').fill(edits.scheduledDate)
-  if (edits.start) await form.getByLabel('Начало').fill(edits.start)
-  if (edits.minutes !== undefined) await form.getByLabel('Минут').fill(String(edits.minutes))
-  await form.getByRole('button', { name: 'Сохранить' }).click()
-  await expect(form).toBeHidden()
+  if (edits.scheduledDate) await sheet.getByLabel('Дата в сетке').fill(edits.scheduledDate)
+  if (edits.start) await sheet.getByLabel('Начало').fill(edits.start)
+  if (edits.minutes !== undefined) await sheet.getByLabel('Минут').fill(String(edits.minutes))
+  await sheet.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(page.getByRole('status')).toHaveText('Задача сохранена')
 }
 
 export async function addTask(

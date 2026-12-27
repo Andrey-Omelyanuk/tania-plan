@@ -53,7 +53,8 @@ test('задача, добавленная на вкладке «Неделя»,
   const list = page.getByRole('region', { name: 'Задачи недели' })
   await expect(list).toContainText('Отчёт')
   await list.getByRole('button', { name: /^Отчёт/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Отчёт' }).locator('.detail__badges')).toContainText('Неделя')
+  const sheet = page.getByRole('dialog', { name: 'Отчёт' })
+  await expect(sheet.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('задача, добавленная на вкладке «Месяц», записывается в месяц', async ({ page }) => {
@@ -64,7 +65,8 @@ test('задача, добавленная на вкладке «Месяц», �
   const list = page.getByRole('region', { name: 'Задачи месяца' })
   await expect(list).toContainText('Книга')
   await list.getByRole('button', { name: /^Книга/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Книга' }).locator('.detail__badges')).toContainText('Месяц')
+  const sheet = page.getByRole('dialog', { name: 'Книга' })
+  await expect(sheet.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Месяц', exact: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('задача, добавленная на вкладке «Год», записывается в год', async ({ page }) => {
@@ -75,7 +77,8 @@ test('задача, добавленная на вкладке «Год», за�
   const list = page.getByRole('region', { name: 'Задачи года' })
   await expect(list).toContainText('Отпуск')
   await list.getByRole('button', { name: /^Отпуск/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Отпуск' }).locator('.detail__badges')).toContainText('Год')
+  const sheet = page.getByRole('dialog', { name: 'Отпуск' })
+  await expect(sheet.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Год', exact: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('задача, добавленная на «Периоды → День», записывается в день', async ({ page }) => {
@@ -86,7 +89,8 @@ test('задача, добавленная на «Периоды → День»,
   const tiles = page.getByRole('region', { name: 'Задачи дня' })
   await expect(tiles.getByRole('button', { name: /^Зарядка/ })).toBeVisible()
   await tiles.getByRole('button', { name: /^Зарядка/ }).click()
-  await expect(page.getByRole('dialog', { name: 'Зарядка' }).locator('.detail__badges')).toContainText('День')
+  const sheet = page.getByRole('dialog', { name: 'Зарядка' })
+  await expect(sheet.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'День', exact: true })).toHaveAttribute('aria-checked', 'true')
 })
 
 test('нажатие на добавленную задачу открывает её настройки', async ({ page }) => {
@@ -94,11 +98,12 @@ test('нажатие на добавленную задачу открывает
   await quickAdd(page, 'Позвонить')
   const sheet = await openUnscheduledTask(page, 'Позвонить')
 
-  await sheet.getByRole('button', { name: 'Изменить' }).click()
-  const form = page.getByRole('dialog', { name: 'Изменить задачу' })
-  await expect(form.getByLabel('Срок')).toBeVisible()
-  await expect(form.getByRole('radiogroup', { name: 'Горизонт' })).toBeVisible()
-  await expect(form.getByRole('switch')).toBeVisible()
+  await expect(sheet.getByLabel('Название')).toHaveValue('Позвонить')
+  await expect(sheet.getByLabel('Срок')).toBeVisible()
+  await expect(sheet.getByRole('radiogroup', { name: 'Важность' })).toBeVisible()
+  await expect(sheet.getByRole('radiogroup', { name: 'Горизонт' })).toBeVisible()
+  await expect(sheet.getByRole('switch')).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Сохранить' })).toBeVisible()
 })
 
 test('время и длительность задаются в уже добавленной задаче', async ({ page }) => {
@@ -107,7 +112,8 @@ test('время и длительность задаются в уже доба
   const sheet = await openUnscheduledTask(page, 'Зарядка')
   await editTask(page, sheet, { start: '09:00', minutes: 20 })
 
-  await expect(sheet).toContainText('09:00–09:20')
+  await expect(sheet.getByLabel('Начало')).toHaveValue('09:00')
+  await expect(sheet.getByLabel('Минут')).toHaveValue('20')
   await sheet.getByRole('button', { name: 'Закрыть' }).click()
   await expect(card(page, 'Зарядка')).toContainText('09:00–09:20')
 })
