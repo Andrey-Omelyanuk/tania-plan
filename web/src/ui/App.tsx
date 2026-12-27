@@ -35,10 +35,11 @@ export function App() {
   const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
   const [statsPeriod, setStatsPeriod] = useState<PeriodType>('DAY')
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
-  const [manualTaskId, setManualTaskId] = useState<string | null>(null)
+  const [manualTaskIds, setManualTaskIds] = useState<string[]>([])
   const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
   const [templateToDelete, setTemplateToDelete] = useState<string | null>(null)
   const [taskToDelete, setTaskToDelete] = useState<string | null>(null)
+  const [scheduleToDelete, setScheduleToDelete] = useState<string | null>(null)
   const [pendingImport, setPendingImport] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -52,15 +53,42 @@ export function App() {
   // Unfinished tasks move forward as soon as a new day starts, even if the app stayed open overnight.
   useEffect(() => {
     repository.rollOverTo(today)
+    repository.generateSchedules(today)
   }, [repository, today])
 
   useTheme(data.settings.themeMode)
 
-  const complete = (taskId: string) => {
-    const outcome = repository.completeTask(taskId, null)
-    if (outcome.type === 'NeedsManualTime') setManualTaskId(taskId)
-    else if (outcome.type === 'Rejected') notify(outcome.reason)
-    else notify('Задача выполнена')
+  const finishCompleted = (count: number) => {
+    if (count <= 0) return
+    notify(count === 1 ? 'Задача выполнена' : `Выполнено задач: ${count}`)
+  }
+
+  const completeTasks = (taskIds: string[]) => {
+    const manual: string[] = []
+    let completed = 0
+    for (const taskId of taskIds) {
+      const current = data.tasks.find((task) => task.id === taskId)
+      if (!current || current.completed) continue
+      const outcome = repository.completeTask(taskId, null)
+      if (outcome.type === 'NeedsManualTime') manual.push(taskId)
+      else if (outcome.type === 'Rejected') notify(outcome.reason)
+      else completed += 1
+    }
+    if (manual.length > 0) {
+      setManualTaskIds(manual)
+      finishCompleted(completed)
+    } else {
+      finishCompleted(completed)
+    }
+  }
+
+  const moveTasks = (taskIds: string[], target: LocalDate) => {
+    repository.moveTasksToDate(taskIds, target)
+    notify(taskIds.length === 1 ? 'Задача перенесена' : `Задачи перенесены: ${taskIds.length}`)
+  }
+
+  const mergeTasks = (taskIds: string[]) => {
+    if (repository.mergeTasks(taskIds)) notify('Задачи объединены')
   }
 
   const markNotDone = (taskId: string) => {
@@ -102,7 +130,7 @@ export function App() {
   }
 
   const detailTask = detailTaskId ? data.tasks.find((t) => t.id === detailTaskId) ?? null : null
-  const manualTask = manualTaskId ? data.tasks.find((t) => t.id === manualTaskId) ?? null : null
+  const manualTask = manualTaskIds[0] ? data.tasks.find((t) => t.id === manualTaskIds[0]) ?? null : null
   const templateTask = templateTaskId ? data.tasks.find((t) => t.id === templateTaskId) ?? null : null
 
   return (
@@ -117,9 +145,12 @@ export function App() {
             onDayViewChange={(dayView) => repository.updateSettings({ ...data.settings, dayView })}
             onAddTask={(title) => addQuickTask(title, 'DAY')}
             onTaskClick={setDetailTaskId}
-            onCompleteTask={complete}
+            onCompleteTask={(id) => completeTasks([id])}
             onMarkNotDone={markNotDone}
             onDeleteTask={setTaskToDelete}
+            onCompleteTasks={completeTasks}
+            onMoveTasks={moveTasks}
+            onMergeTasks={mergeTasks}
             onStartTracking={(id) => repository.startTracking(id)}
             onStopTracking={(id) => repository.stopTracking(id)}
             onMoveTask={(id, start) => repository.moveTask(id, start)}
@@ -135,9 +166,12 @@ export function App() {
             onAddTask={(title) => addQuickTask(title, periodHorizon)}
             onDateChange={setDate}
             onTaskClick={setDetailTaskId}
-            onCompleteTask={complete}
+            onCompleteTask={(id) => completeTasks([id])}
             onMarkNotDone={markNotDone}
             onDeleteTask={setTaskToDelete}
+            onCompleteTasks={completeTasks}
+            onMoveTasks={moveTasks}
+            onMergeTasks={mergeTasks}
           />
         )}
         {tab === 'TEMPLATES' && (
@@ -151,6 +185,25 @@ export function App() {
               notify('Шаблон применён')
             }}
             onDelete={setTemplateToDelete}
+            onAddSchedule={(rule) => {
+              repository.addSchedule(rule)
+              repository.generateSchedules(today)
+              notify('Расписание добавлено')
+            }}
+            onUpdateSchedule={(rule) => {
+              const previous = data.schedules.find((item) => item.id === rule.id)
+              const toggled = previous !== undefined && previous.enabled !== rule.enabled
+              repository.updateSchedule(rule)
+              repository.generateSchedules(today)
+              notify(
+                toggled
+                  ? rule.enabled
+                    ? 'Расписание включено'
+                    : 'Расписание выключено'
+                  : 'Расписание сохранено',
+              )
+            }}
+            onDeleteSchedule={setScheduleToDelete}
           />
         )}
         {tab === 'STATS' && (
@@ -204,7 +257,7 @@ export function App() {
           onOpenTask={setDetailTaskId}
           onStartTracking={() => repository.startTracking(detailTask.id)}
           onStopTracking={(id) => repository.stopTracking(id)}
-          onComplete={() => complete(detailTask.id)}
+          onComplete={() => completeTasks([detailTask.id])}
           onMarkNotDone={() => {
             markNotDone(detailTask.id)
             setDetailTaskId(null)
@@ -233,12 +286,13 @@ export function App() {
       {manualTask && (
         <ManualTimeDialog
           taskTitle={manualTask.title}
-          onClose={() => setManualTaskId(null)}
+          onClose={() => setManualTaskIds([])}
           onConfirm={(minutes) => {
             const outcome = repository.completeTask(manualTask.id, minutes)
             if (outcome.type === 'Completed') {
-              setManualTaskId(null)
-              notify('Задача выполнена')
+              const rest = manualTaskIds.slice(1)
+              setManualTaskIds(rest)
+              if (rest.length === 0) notify('Задача выполнена')
             } else if (outcome.type === 'Rejected') {
               notify(outcome.reason)
             }
@@ -268,6 +322,20 @@ export function App() {
         onConfirm={() => {
           if (taskToDelete) removeTask(taskToDelete)
           setTaskToDelete(null)
+        }}
+      />
+
+      <ConfirmDialog
+        open={scheduleToDelete !== null}
+        title="Удалить расписание?"
+        text="Уже созданные задачи останутся, новые перестанут появляться."
+        confirmText="Удалить"
+        danger
+        onCancel={() => setScheduleToDelete(null)}
+        onConfirm={() => {
+          if (scheduleToDelete) repository.deleteSchedule(scheduleToDelete)
+          setScheduleToDelete(null)
+          notify('Расписание удалено')
         }}
       />
 

@@ -201,6 +201,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
     sessions,
     entries,
     templates,
+    schedules: [],
     settings: DEFAULT_SETTINGS,
     dayOverrides: todayOverride(tasks, today),
   }

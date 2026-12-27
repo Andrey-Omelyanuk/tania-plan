@@ -21,6 +21,7 @@ async function start() {
     history.replaceState(null, '', location.pathname + location.hash)
   }
   repository.rollOverTo(repository.today())
+  repository.generateSchedules(repository.today())
 
   createRoot(document.getElementById('root')!).render(
     <PlannerProvider repository={repository}>

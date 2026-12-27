@@ -1,6 +1,8 @@
 import {
   CompletionEngine,
+  RecurrenceEngine,
   RolloverEngine,
+  TaskBatch,
   TaskTree,
   TemplateEngine,
   TrackingEngine,
@@ -11,6 +13,7 @@ import {
   type CompletionOutcome,
   type LocalDate,
   type PlannerSettings,
+  type ScheduleRule,
   type Task,
   type TimeEntry,
   type TimeZone,
@@ -184,6 +187,54 @@ export class PlannerRepository {
   rollOverTo(today: LocalDate): void {
     const result = RolloverEngine.rollOverTo(this.current.tasks, today)
     if (result.movedTaskIds.size > 0) this.persist({ ...this.current, tasks: result.tasks })
+  }
+
+  moveTasksToDate(taskIds: readonly string[], date: LocalDate): void {
+    const ids = new Set(taskIds)
+    if (ids.size === 0) return
+    this.persist({ ...this.current, tasks: TaskBatch.moveToDate(this.current.tasks, ids, date) })
+  }
+
+  mergeTasks(taskIds: readonly string[]): string | null {
+    const result = TaskBatch.merge(this.current.tasks, new Set(taskIds), this.idFactory(), this.clock())
+    if (!result) return null
+    this.persist({ ...this.current, tasks: result.tasks })
+    return result.parentId
+  }
+
+  addSchedule(rule: ScheduleRule): void {
+    this.persist({ ...this.current, schedules: [...this.current.schedules, rule] })
+  }
+
+  updateSchedule(rule: ScheduleRule): void {
+    this.persist({
+      ...this.current,
+      schedules: this.current.schedules.map((s) => (s.id === rule.id ? rule : s)),
+    })
+  }
+
+  deleteSchedule(scheduleId: string): void {
+    this.persist({
+      ...this.current,
+      schedules: this.current.schedules.filter((s) => s.id !== scheduleId),
+    })
+  }
+
+  /** Creates today's recurring copies once per rule; returns how many tasks were added. */
+  generateSchedules(today: LocalDate): number {
+    const result = RecurrenceEngine.generate({
+      schedules: this.current.schedules,
+      today,
+      idFactory: this.idFactory,
+      nowMillis: this.clock(),
+    })
+    if (result.tasks.length === 0) return 0
+    this.persist({
+      ...this.current,
+      tasks: [...this.current.tasks, ...result.tasks],
+      schedules: result.schedules,
+    })
+    return result.tasks.length
   }
 
   applyTemplate(templateId: string, date: LocalDate): void {

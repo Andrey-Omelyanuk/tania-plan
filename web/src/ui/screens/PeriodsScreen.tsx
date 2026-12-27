@@ -18,6 +18,7 @@ import {
 import type { PlannerData } from '../../data/plannerData'
 import { DateNav, EmptyState, QuickAdd, Segmented, TaskRow } from '../components'
 import { Check, Close, Play } from '../icons'
+import { MoveTasksDialog, SelectionBar, useTaskSelection } from '../selection'
 import {
   HORIZON_LABEL,
   dayMonth,
@@ -49,6 +50,9 @@ export function PeriodsScreen({
   onCompleteTask,
   onMarkNotDone,
   onDeleteTask,
+  onCompleteTasks,
+  onMoveTasks,
+  onMergeTasks,
 }: {
   date: LocalDate
   today: LocalDate
@@ -61,8 +65,12 @@ export function PeriodsScreen({
   onCompleteTask: (taskId: string) => void
   onMarkNotDone: (taskId: string) => void
   onDeleteTask: (taskId: string) => void
+  onCompleteTasks: (taskIds: string[]) => void
+  onMoveTasks: (taskIds: string[], date: LocalDate) => void
+  onMergeTasks: (taskIds: string[]) => void
 }) {
   const period = horizonToPeriodType(horizon)
+  const [moving, setMoving] = useState(false)
   // Paging and switching the horizon drop the selection. The date is shared with other screens and
   // can change from there too, so a selection also counts only inside the period it was picked in.
   const periodKey = `${horizon}:${Periods.range(period, date).start}`
@@ -74,7 +82,10 @@ export function PeriodsScreen({
     onDateChange(next)
   }
 
-  const general = useMemo(() => Periods.tasksForHorizon(data.tasks, horizon, date), [data.tasks, horizon, date])
+  const general = useMemo(
+    () => topLevelTasks(Periods.tasksForHorizon(data.tasks, horizon, date)),
+    [data.tasks, horizon, date],
+  )
   const progress = useMemo(
     () =>
       new ProgressCalculator(data.tasks, data.settings.progressMode, (id) =>
@@ -84,9 +95,10 @@ export function PeriodsScreen({
   )
 
   const listOfCell = (cell: LocalDate): Task[] =>
-    horizon === 'YEAR' ? PeriodCalendar.monthTasks(data.tasks, cell) : PeriodCalendar.dayTasks(data.tasks, cell)
+    topLevelTasks(horizon === 'YEAR' ? PeriodCalendar.monthTasks(data.tasks, cell) : PeriodCalendar.dayTasks(data.tasks, cell))
   const countOf = (cell: LocalDate) => listOfCell(cell).length
   const tasks = selected === null ? general : listOfCell(selected)
+  const taskSelection = useTaskSelection(`${periodKey}:${selected ?? ''}`)
   const title =
     selected === null
       ? GENERAL_TITLE[horizon]
@@ -95,7 +107,7 @@ export function PeriodsScreen({
   const cellProps = { today, selected, onToggle: toggle, countOf }
 
   return (
-    <div className="screen">
+    <div className={taskSelection.active ? 'screen screen--selecting' : 'screen'}>
       <header className="screen__header">
         <Segmented
           label="Горизонт"
@@ -199,13 +211,51 @@ export function PeriodsScreen({
                   onMarkNotDone: () => onMarkNotDone(task.id),
                   onDelete: () => onDeleteTask(task.id),
                 }}
+                selectionMode={taskSelection.active}
+                selected={taskSelection.selectedIds.has(task.id)}
+                onToggleSelect={() => taskSelection.toggle(task.id)}
+                onLongPressSelect={() => taskSelection.start(task.id)}
               />
             ))
           )}
         </section>
       )}
+
+      {taskSelection.active && (
+        <SelectionBar
+          count={taskSelection.selectedIds.size}
+          onComplete={() => {
+            onCompleteTasks([...taskSelection.selectedIds])
+            taskSelection.clear()
+          }}
+          onMove={() => setMoving(true)}
+          onMerge={() => {
+            onMergeTasks([...taskSelection.selectedIds])
+            taskSelection.clear()
+          }}
+          onCancel={taskSelection.clear}
+        />
+      )}
+
+      {moving && (
+        <MoveTasksDialog
+          count={taskSelection.selectedIds.size}
+          today={today}
+          onClose={() => setMoving(false)}
+          onMove={(target) => {
+            onMoveTasks([...taskSelection.selectedIds], target)
+            setMoving(false)
+            taskSelection.clear()
+          }}
+        />
+      )}
     </div>
   )
+}
+
+function topLevelTasks(tasks: Task[]): Task[] {
+  const ids = new Set(tasks.map((task) => task.id))
+  return tasks.filter((task) => task.parentId === null || !ids.has(task.parentId))
 }
 
 const RING_RADIUS = 22

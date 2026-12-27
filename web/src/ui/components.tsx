@@ -145,20 +145,88 @@ export function TaskRow({
   progress,
   onClick,
   actions,
+  selectionMode = false,
+  selected = false,
+  onToggleSelect,
+  onLongPressSelect,
 }: {
   task: Task
   progress: number
   onClick: () => void
   actions?: TaskRowActions
+  selectionMode?: boolean
+  selected?: boolean
+  onToggleSelect?: () => void
+  onLongPressSelect?: () => void
 }) {
   const open = !task.completed && !task.notDone
-  const hasActions = Boolean(actions && (actions.onDelete || (open && (actions.onComplete || actions.onMarkNotDone))))
+  const title = task.title || 'Без названия'
+  const hasActions = Boolean(
+    !selectionMode && actions && (actions.onDelete || (open && (actions.onComplete || actions.onMarkNotDone))),
+  )
+  const pressTimer = useRef<number | undefined>(undefined)
+  const pressStart = useRef<{ x: number; y: number } | null>(null)
+  const longPressed = useRef(false)
+
+  useEffect(() => () => window.clearTimeout(pressTimer.current), [])
+
+  const clearPress = () => {
+    window.clearTimeout(pressTimer.current)
+    pressTimer.current = undefined
+    pressStart.current = null
+  }
+
   return (
-    <div className={`task-row importance-${task.importance.toLowerCase()}`}>
-      <button className="task-row__open" onClick={onClick}>
+    <div
+      className={[
+        'task-row',
+        `importance-${task.importance.toLowerCase()}`,
+        selectionMode ? 'is-selecting' : '',
+        selected ? 'is-selected' : '',
+      ]
+        .filter(Boolean)
+        .join(' ')}
+    >
+      <button
+        className="task-row__open"
+        aria-pressed={selectionMode ? selected : undefined}
+        onPointerDown={(event) => {
+          longPressed.current = false
+          if (selectionMode || !onLongPressSelect || event.button !== 0) return
+          pressStart.current = { x: event.clientX, y: event.clientY }
+          pressTimer.current = window.setTimeout(() => {
+            pressTimer.current = undefined
+            longPressed.current = true
+            navigator.vibrate?.(15)
+            onLongPressSelect()
+          }, 450)
+        }}
+        onPointerMove={(event) => {
+          const start = pressStart.current
+          if (start && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 8) clearPress()
+        }}
+        onPointerUp={clearPress}
+        onPointerCancel={clearPress}
+        onContextMenu={(event) => {
+          if (onLongPressSelect) event.preventDefault()
+        }}
+        onClick={() => {
+          if (longPressed.current) {
+            longPressed.current = false
+            return
+          }
+          if (selectionMode) onToggleSelect?.()
+          else onClick()
+        }}
+      >
+        {selectionMode && (
+          <span className={selected ? 'task-row__select is-selected' : 'task-row__select'} aria-hidden="true">
+            {selected && <Check size={15} />}
+          </span>
+        )}
         <div className="task-row__body">
           <div className={task.completed || task.notDone ? 'task-row__title is-done' : 'task-row__title'}>
-            {task.title}
+            {title}
           </div>
           <div className="task-row__meta">
             <span>{HORIZON_LABEL[task.horizon]}</span>
@@ -175,7 +243,7 @@ export function TaskRow({
             <button
               type="button"
               className="task-row__action task-row__action--complete"
-              aria-label={`Выполнить: ${task.title}`}
+              aria-label={`Выполнить: ${title}`}
               title="Выполнено"
               onClick={actions.onComplete}
             >
@@ -186,7 +254,7 @@ export function TaskRow({
             <button
               type="button"
               className="task-row__action"
-              aria-label={`Не выполнена: ${task.title}`}
+              aria-label={`Не выполнена: ${title}`}
               title="Не выполнена"
               onClick={actions.onMarkNotDone}
             >
@@ -197,7 +265,7 @@ export function TaskRow({
             <button
               type="button"
               className="task-row__action task-row__action--delete"
-              aria-label={`Удалить: ${task.title}`}
+              aria-label={`Удалить: ${title}`}
               title="Удалить"
               onClick={actions.onDelete}
             >

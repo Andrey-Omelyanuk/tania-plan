@@ -6,6 +6,7 @@ import {
   DEFAULT_SETTINGS,
   HORIZONS,
   IMPORTANCES,
+  REPEAT_FREQUENCIES,
   parseLocalDate,
   type DayOverride,
   type DayView,
@@ -13,6 +14,8 @@ import {
   type Importance,
   type PlannerSettings,
   type ProgressMode,
+  type RepeatFrequency,
+  type ScheduleRule,
   type Task,
   type TaskTemplate,
   type TemplateItem,
@@ -44,6 +47,7 @@ export function deserialize(text: string): PlannerData {
     sessions: list(raw.sessions).flatMap((s) => optional(readSession(s))),
     entries: list(raw.entries).flatMap((e) => optional(readEntry(e))),
     templates: list(raw.templates).flatMap((t) => optional(readTemplate(t))),
+    schedules: list(raw.schedules).flatMap((s) => optional(readSchedule(s))),
     settings: readSettings(raw.settings),
     dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
   }
@@ -99,6 +103,28 @@ function readItem(value: unknown): TemplateItem | null {
     startMinute: int(value.startMinute),
     durationMinutes: int(value.durationMinutes) ?? 0,
     children: list(value.children).flatMap((c) => optional(readItem(c))),
+  }
+}
+
+function readSchedule(value: unknown): ScheduleRule | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  const anchorDate = parseLocalDate(str(value.anchorDate))
+  if (anchorDate === null) return null
+  const dayOfMonth = int(value.dayOfMonth)
+  return {
+    id: value.id,
+    title: value.title,
+    importance: oneOf<Importance>(value.importance, IMPORTANCES, 'NORMAL'),
+    startMinute: int(value.startMinute),
+    durationMinutes: int(value.durationMinutes) ?? 0,
+    frequency: oneOf<RepeatFrequency>(value.frequency, REPEAT_FREQUENCIES, 'DAILY'),
+    interval: Math.max(1, int(value.interval) ?? 1),
+    weekdays: list(value.weekdays).filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 7),
+    dayOfMonth: dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 ? dayOfMonth : null,
+    anchorDate,
+    enabled: value.enabled === true,
+    lastGeneratedDate: parseLocalDate(str(value.lastGeneratedDate)),
+    createdAtMillis: int(value.createdAtMillis) ?? 0,
   }
 }
 

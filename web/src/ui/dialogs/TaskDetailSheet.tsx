@@ -113,7 +113,7 @@ export function TaskDetailSheet({
   }
 
   return (
-    <Sheet open title={task.title} onClose={onClose}>
+    <Sheet open title={task.title || 'Без названия'} onClose={onClose}>
       {hasMarks && (
         <div className="detail__badges">
           <TaskMarks task={task} />

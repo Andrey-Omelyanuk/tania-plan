@@ -1,4 +1,4 @@
-import { useMemo, type ComponentType } from 'react'
+import { useMemo, useState, type ComponentType } from 'react'
 import {
   DayScheduleSettings,
   DayTimeline,
@@ -21,6 +21,7 @@ import { Timeline, type TimelineActions } from '../day/Timeline'
 import { periodLabel, relativeDayName } from '../format'
 import { Clock, ViewHorizontal, ViewVertical } from '../icons'
 import { timeZone } from '../PlannerContext'
+import { MoveTasksDialog, SelectionBar, useTaskSelection } from '../selection'
 
 const DAY_VIEW_OPTIONS: ReadonlyArray<{ view: DayView; label: string; Icon: ComponentType<{ size?: number }> }> = [
   { view: 'VERTICAL', label: 'Вертикальная лента', Icon: ViewVertical },
@@ -39,6 +40,9 @@ export function DayScreen({
   onCompleteTask,
   onMarkNotDone,
   onDeleteTask,
+  onCompleteTasks,
+  onMoveTasks,
+  onMergeTasks,
   onStartTracking,
   onStopTracking,
   onMoveTask,
@@ -53,11 +57,16 @@ export function DayScreen({
   onCompleteTask: (taskId: string) => void
   onMarkNotDone: (taskId: string) => void
   onDeleteTask: (taskId: string) => void
+  onCompleteTasks: (taskIds: string[]) => void
+  onMoveTasks: (taskIds: string[], date: LocalDate) => void
+  onMergeTasks: (taskIds: string[]) => void
   onStartTracking: (taskId: string) => void
   onStopTracking: (sessionId: string) => void
   onMoveTask: (taskId: string, startMinute: number) => void
 }) {
   const today = dateOf(now, timeZone)
+  const [moving, setMoving] = useState(false)
+  const selection = useTaskSelection(date)
   const view = data.settings.dayView
   const wake = DayScheduleSettings.wakeMinute(date, data.settings, data.dayOverrides)
   const sleep = DayScheduleSettings.sleepMinute(date, data.settings, data.dayOverrides)
@@ -96,7 +105,7 @@ export function DayScreen({
   const isToday = date === today
 
   return (
-    <div className="screen screen--day">
+    <div className={selection.active ? 'screen screen--day screen--selecting' : 'screen screen--day'}>
       <header className="screen__header">
         <DateNav
           label={periodLabel(date, 'DAY', today)}
@@ -143,6 +152,10 @@ export function DayScreen({
                 onMarkNotDone: () => onMarkNotDone(task.id),
                 onDelete: () => onDeleteTask(task.id),
               }}
+              selectionMode={selection.active}
+              selected={selection.selectedIds.has(task.id)}
+              onToggleSelect={() => selection.toggle(task.id)}
+              onLongPressSelect={() => selection.start(task.id)}
             />
           ))}
         </section>
@@ -157,6 +170,35 @@ export function DayScreen({
           isToday={isToday}
           now={now}
           actions={actions}
+        />
+      )}
+
+      {selection.active && (
+        <SelectionBar
+          count={selection.selectedIds.size}
+          onComplete={() => {
+            onCompleteTasks([...selection.selectedIds])
+            selection.clear()
+          }}
+          onMove={() => setMoving(true)}
+          onMerge={() => {
+            onMergeTasks([...selection.selectedIds])
+            selection.clear()
+          }}
+          onCancel={selection.clear}
+        />
+      )}
+
+      {moving && (
+        <MoveTasksDialog
+          count={selection.selectedIds.size}
+          today={today}
+          onClose={() => setMoving(false)}
+          onMove={(target) => {
+            onMoveTasks([...selection.selectedIds], target)
+            setMoving(false)
+            selection.clear()
+          }}
         />
       )}
     </div>

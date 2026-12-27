@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Field, Sheet } from '../components'
 
 const QUICK_MINUTES = [15, 30, 45, 60, 90]
@@ -14,6 +14,12 @@ export function ManualTimeDialog({
 }) {
   const [text, setText] = useState('30')
   const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    setText('30')
+    setError(null)
+  }, [taskTitle])
+
   const submit = () => {
     const minutes = Number(text)
     if (!Number.isInteger(minutes) || minutes <= 0) setError('Введите положительное число минут')

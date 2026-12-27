@@ -1,6 +1,7 @@
 import {
   Periods,
   dateParts,
+  formatMinuteOfDay,
   isoDayOfWeek,
   plusDays,
   plusMonths,
@@ -8,6 +9,8 @@ import {
   type Importance,
   type LocalDate,
   type PeriodType,
+  type RepeatFrequency,
+  type ScheduleRule,
 } from '../domain'
 
 const MONTHS_GENITIVE = [
@@ -105,6 +108,55 @@ export const HORIZON_LABEL: Record<Horizon, string> = {
 }
 
 export const PERIOD_LABEL: Record<PeriodType, string> = HORIZON_LABEL
+
+export const REPEAT_LABEL: Record<RepeatFrequency, string> = {
+  DAILY: 'Ежедневно',
+  WEEKLY: 'Еженедельно',
+  MONTHLY: 'Ежемесячно',
+}
+
+export function scheduleSummary(rule: ScheduleRule): string {
+  let text: string
+  switch (rule.frequency) {
+    case 'DAILY':
+      text =
+        rule.interval === 1
+          ? 'Ежедневно'
+          : `Каждые ${rule.interval} ${plural(rule.interval, 'день', 'дня', 'дней')}`
+      break
+    case 'WEEKLY': {
+      const prefix =
+        rule.interval === 1
+          ? 'Еженедельно'
+          : `Каждые ${rule.interval} ${plural(rule.interval, 'неделю', 'недели', 'недель')}`
+      const days = [...rule.weekdays]
+        .sort((a, b) => a - b)
+        .map((day) => WEEKDAYS_SHORT[day - 1])
+        .join(', ')
+      text = days ? `${prefix}: ${days}` : prefix
+      break
+    }
+    case 'MONTHLY': {
+      const prefix =
+        rule.interval === 1
+          ? 'Ежемесячно'
+          : `Каждые ${rule.interval} ${plural(rule.interval, 'месяц', 'месяца', 'месяцев')}`
+      text = rule.dayOfMonth ? `${prefix}, ${rule.dayOfMonth}-го числа` : prefix
+      break
+    }
+  }
+  return rule.startMinute !== null && rule.durationMinutes > 0
+    ? `${text} · ${formatMinuteOfDay(rule.startMinute)}`
+    : text
+}
+
+function plural(value: number, one: string, few: string, many: string): string {
+  const mod10 = value % 10
+  const mod100 = value % 100
+  if (mod10 === 1 && mod100 !== 11) return one
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few
+  return many
+}
 
 export function formatMinutes(minutes: number): string {
   if (minutes < 60) return `${minutes} мин`

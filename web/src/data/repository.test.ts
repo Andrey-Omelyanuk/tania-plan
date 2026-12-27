@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isActive, localDate, makeTask, minuteOfDay, scheduleTask } from '../domain'
+import { isActive, localDate, makeTask, minuteOfDay, scheduleTask, type ScheduleRule } from '../domain'
 import { PlannerRepository } from './repository'
 import { InvalidDataError } from './serialization'
 import { MemoryStorage } from './storage'
@@ -87,6 +87,7 @@ describe('PlannerRepository', () => {
       dayView: 'VERTICAL',
     })
     expect(repo.data.dayOverrides).toEqual([{ date: '2026-11-10', wakeMinute: 540, sleepMinute: null }])
+    expect(repo.data.schedules).toEqual([])
   })
 
   test('выгруженный файл загружается обратно без потерь', () => {
@@ -106,5 +107,55 @@ describe('PlannerRepository', () => {
 
     expect(() => repo.importText('<html>не то</html>')).toThrow(InvalidDataError)
     expect(repo.data.tasks.map((t) => t.id)).toEqual(['t'])
+  })
+
+  test('выбранные задачи переносятся на другую дату', () => {
+    const repo = repository()
+    repo.addTask(makeTask({ id: 'a', title: 'Первая', dueDate: date }))
+    repo.addTask(scheduleTask(makeTask({ id: 'b', title: 'Вторая', dueDate: date }), date, minuteOfDay(9, 0), 30))
+    repo.addTask(makeTask({ id: 'c', title: 'Третья', dueDate: date }))
+
+    repo.moveTasksToDate(['a', 'b'], localDate(2026, 11, 10))
+
+    expect(repo.data.tasks.find((t) => t.id === 'a')).toMatchObject({ dueDate: '2026-11-10', scheduledDate: null })
+    expect(repo.data.tasks.find((t) => t.id === 'b')).toMatchObject({ dueDate: '2026-11-10', scheduledDate: '2026-11-10' })
+    expect(repo.data.tasks.find((t) => t.id === 'c')!.dueDate).toBe(date)
+  })
+
+  test('объединение создаёт родителя и делает выбранные задачи подзадачами', () => {
+    const repo = repository()
+    repo.addTask(makeTask({ id: 'a', title: 'Первая', dueDate: date }))
+    repo.addTask(makeTask({ id: 'b', title: 'Вторая', dueDate: date }))
+
+    const parentId = repo.mergeTasks(['a', 'b'])
+
+    const parent = repo.data.tasks.find((t) => t.id === parentId)!
+    expect(parent.title).toBe('')
+    expect(repo.data.tasks.filter((t) => t.parentId === parentId).map((t) => t.id)).toEqual(['a', 'b'])
+  })
+
+  test('расписание создаёт задачу на сегодня и не дублирует её', () => {
+    const repo = repository()
+    const schedule: ScheduleRule = {
+      id: 's',
+      title: 'Зарядка',
+      importance: 'NORMAL',
+      startMinute: null,
+      durationMinutes: 0,
+      frequency: 'DAILY',
+      interval: 1,
+      weekdays: [],
+      dayOfMonth: null,
+      anchorDate: date,
+      enabled: true,
+      lastGeneratedDate: null,
+      createdAtMillis: 1,
+    }
+    repo.addSchedule(schedule)
+
+    expect(repo.generateSchedules(date)).toBe(1)
+    expect(repo.generateSchedules(date)).toBe(0)
+    expect(repo.data.tasks.map((t) => t.title)).toEqual(['Зарядка'])
+    expect(repo.data.schedules[0]!.lastGeneratedDate).toBe(date)
   })
 })

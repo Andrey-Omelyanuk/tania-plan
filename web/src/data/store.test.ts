@@ -36,6 +36,23 @@ function sampleData(now: number): PlannerData {
         ],
       },
     ],
+    schedules: [
+      {
+        id: 'sched',
+        title: 'Зарядка',
+        importance: 'NORMAL',
+        startMinute: null,
+        durationMinutes: 0,
+        frequency: 'DAILY',
+        interval: 1,
+        weekdays: [],
+        dayOfMonth: null,
+        anchorDate: date,
+        enabled: true,
+        lastGeneratedDate: null,
+        createdAtMillis: 1,
+      },
+    ],
     settings: {
       wakeMinute: minuteOfDay(6, 0),
       sleepMinute: minuteOfDay(22, 0),
@@ -61,6 +78,7 @@ describe('PlannerStore', () => {
     expect(reloaded.sessions).toEqual(data.sessions)
     expect(reloaded.entries).toEqual(data.entries)
     expect(reloaded.templates).toEqual(data.templates)
+    expect(reloaded.schedules).toEqual(data.schedules)
     expect(reloaded.settings).toEqual(data.settings)
 
     const active = reloaded.sessions[0]!
