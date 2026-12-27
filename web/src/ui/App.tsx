@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import { dateOf, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
+import { dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
 import { InvalidDataError } from '../data/serialization'
+import { newId } from '../data/ids'
 import { Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
-import { TaskEditor, type TaskEditorState } from './dialogs/TaskEditor'
-import { DayIcon, PeriodsIcon, Plus, SettingsIcon, StatsIcon, TemplatesIcon } from './icons'
+import { TaskEditor } from './dialogs/TaskEditor'
+import { DayIcon, PeriodsIcon, SettingsIcon, StatsIcon, TemplatesIcon } from './icons'
 import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
 import { DayScreen } from './screens/DayScreen'
 import { PeriodsScreen } from './screens/PeriodsScreen'
@@ -35,7 +36,7 @@ export function App() {
   const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
   const [statsPeriod, setStatsPeriod] = useState<PeriodType>('DAY')
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
-  const [editor, setEditor] = useState<TaskEditorState | null>(null)
+  const [editingTaskId, setEditingTaskId] = useState<string | null>(null)
   const [manualTaskId, setManualTaskId] = useState<string | null>(null)
   const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
   const [templateToDelete, setTemplateToDelete] = useState<string | null>(null)
@@ -68,15 +69,17 @@ export function App() {
     return Math.min(Math.ceil((minuteOfDayAt(now, timeZone) + 1) / 60) * 60, 23 * 60)
   }
 
-  const openEditor = (fields: Partial<TaskEditorState>) =>
-    setEditor({
-      initialTask: null,
-      defaultDate: date,
-      defaultHorizon: 'DAY',
-      parentId: null,
-      suggestedStart: suggestedStart(),
-      ...fields,
-    })
+  const addQuickTask = (title: string, horizon: Horizon) => {
+    repository.addTask(
+      makeTask({
+        id: newId(),
+        title,
+        horizon,
+        dueDate: date,
+        createdAtMillis: Date.now(),
+      }),
+    )
+  }
 
   const exportData = () => {
     const blob = new Blob([repository.exportText()], { type: 'application/json' })
@@ -89,6 +92,7 @@ export function App() {
   }
 
   const detailTask = detailTaskId ? data.tasks.find((t) => t.id === detailTaskId) ?? null : null
+  const editingTask = editingTaskId ? data.tasks.find((t) => t.id === editingTaskId) ?? null : null
   const manualTask = manualTaskId ? data.tasks.find((t) => t.id === manualTaskId) ?? null : null
   const templateTask = templateTaskId ? data.tasks.find((t) => t.id === templateTaskId) ?? null : null
 
@@ -102,6 +106,7 @@ export function App() {
             now={now}
             onDateChange={setDate}
             onDayViewChange={(dayView) => repository.updateSettings({ ...data.settings, dayView })}
+            onAddTask={(title) => addQuickTask(title, 'DAY')}
             onTaskClick={setDetailTaskId}
             onStartTracking={(id) => repository.startTracking(id)}
             onStopTracking={(id) => repository.stopTracking(id)}
@@ -115,6 +120,7 @@ export function App() {
             data={data}
             horizon={periodHorizon}
             onHorizonChange={setPeriodHorizon}
+            onAddTask={(title) => addQuickTask(title, periodHorizon)}
             onDateChange={setDate}
             onTaskClick={setDetailTaskId}
           />
@@ -155,16 +161,6 @@ export function App() {
         )}
       </main>
 
-      {(tab === 'DAY' || tab === 'PERIODS') && (
-        <button
-          className="fab"
-          aria-label="Добавить задачу"
-          onClick={() => openEditor({ defaultHorizon: tab === 'DAY' ? 'DAY' : periodHorizon })}
-        >
-          <Plus size={26} />
-        </button>
-      )}
-
       <nav className="tabbar" aria-label="Разделы">
         {TABS.map(([value, label, Icon]) => (
           <button
@@ -196,8 +192,19 @@ export function App() {
             setDetailTaskId(null)
             notify('Отмечено как не выполнена')
           }}
-          onAddSubtask={() => openEditor({ defaultHorizon: detailTask.horizon, parentId: detailTask.id })}
-          onEdit={() => openEditor({ initialTask: detailTask, defaultHorizon: detailTask.horizon })}
+          onAddSubtask={(title) => {
+            repository.addTask(
+              makeTask({
+                id: newId(),
+                parentId: detailTask.id,
+                title,
+                horizon: detailTask.horizon,
+                dueDate: detailTask.dueDate,
+                createdAtMillis: Date.now(),
+              }),
+            )
+          }}
+          onEdit={() => setEditingTaskId(detailTask.id)}
           onSaveTemplate={() => setTemplateTaskId(detailTask.id)}
           onDelete={() => {
             repository.deleteTask(detailTask.id)
@@ -207,14 +214,15 @@ export function App() {
         />
       )}
 
-      {editor && (
+      {editingTask && (
         <TaskEditor
-          state={editor}
-          onClose={() => setEditor(null)}
+          task={editingTask}
+          defaultDate={date}
+          suggestedStart={suggestedStart()}
+          onClose={() => setEditingTaskId(null)}
           onSave={(task) => {
-            if (editor.initialTask) repository.updateTask(task)
-            else repository.addTask(task)
-            setEditor(null)
+            repository.updateTask(task)
+            setEditingTaskId(null)
           }}
         />
       )}

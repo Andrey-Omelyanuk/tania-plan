@@ -2,7 +2,7 @@ import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
 import { addTask, card, openApp, openTab } from './helpers'
 
-test('задача, добавленная в форме, остаётся после перезагрузки страницы', async ({ page }) => {
+test('быстро добавленная задача остаётся после перезагрузки страницы', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Зарядка', start: '09:00', minutes: 20, importance: 'Важная' })
   await expect(card(page, 'Зарядка')).toContainText('09:00–09:20')
@@ -87,12 +87,12 @@ test('подзадачи, шаблон и применение шаблона н
   await openApp(page)
   await addTask(page, { title: 'Утро', start: '07:00', minutes: 60 })
   await card(page, 'Утро').click()
-  await page.getByRole('button', { name: 'Подзадача' }).click()
-  const form = page.getByRole('dialog', { name: 'Новая подзадача' })
-  await form.getByLabel('Название').fill('Душ')
-  await form.getByRole('button', { name: 'Сохранить' }).click()
-
   const sheet = page.getByRole('dialog', { name: 'Утро' })
+  await sheet.getByRole('button', { name: 'Подзадача' }).click()
+  const subtaskInput = sheet.getByLabel('Новая подзадача')
+  await subtaskInput.fill('Душ')
+  await subtaskInput.press('Enter')
+
   await expect(sheet.getByRole('button', { name: /Душ/ })).toBeVisible()
   await sheet.getByRole('button', { name: 'В шаблон' }).click()
   await page.getByRole('dialog', { name: 'Сохранить как шаблон' }).getByRole('button', { name: 'Сохранить' }).click()

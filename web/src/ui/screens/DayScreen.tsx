@@ -15,7 +15,7 @@ import {
   type TrackingSession,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, TaskRow } from '../components'
+import { DateNav, QuickAdd, TaskRow } from '../components'
 import { ClockView } from '../day/ClockView'
 import { Timeline, type TimelineActions } from '../day/Timeline'
 import { periodLabel, relativeDayName } from '../format'
@@ -34,6 +34,7 @@ export function DayScreen({
   now,
   onDateChange,
   onDayViewChange,
+  onAddTask,
   onTaskClick,
   onStartTracking,
   onStopTracking,
@@ -44,6 +45,7 @@ export function DayScreen({
   now: number
   onDateChange: (date: LocalDate) => void
   onDayViewChange: (view: DayView) => void
+  onAddTask: (title: string) => void
   onTaskClick: (taskId: string) => void
   onStartTracking: (taskId: string) => void
   onStopTracking: (sessionId: string) => void
@@ -118,6 +120,7 @@ export function DayScreen({
             ))}
           </div>
         </div>
+        <QuickAdd label="Новая задача" submitLabel="Добавить задачу" onAdd={onAddTask} />
       </header>
 
       {unscheduled.length > 0 && (

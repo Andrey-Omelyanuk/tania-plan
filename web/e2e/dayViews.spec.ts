@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, card, openApp } from './helpers'
+import { addTask, card, openApp, quickAdd } from './helpers'
 
 const VERTICAL = 'Вертикальная лента'
 const HORIZONTAL = 'Горизонтальная лента'
@@ -249,12 +249,7 @@ test('в любом виде дня можно остановить трекин
 
 test('задачи дня без времени видны в любом виде дня', async ({ page }) => {
   await openApp(page)
-  await page.getByRole('button', { name: 'Добавить задачу' }).click()
-  const form = page.getByRole('dialog', { name: /Новая/ })
-  await form.getByLabel('Название').fill('Купить подарок')
-  await form.getByRole('switch').uncheck()
-  await form.getByRole('button', { name: 'Сохранить' }).click()
-  await expect(form).toBeHidden()
+  await quickAdd(page, 'Купить подарок')
 
   for (const view of VIEWS) {
     await chooseView(page, view)

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, card, openApp, openTab } from './helpers'
+import { addTask, card, editTask, openApp, openTab, openUnscheduledTask, quickAdd } from './helpers'
 
 async function openDayTiles(page: Page) {
   await openTab(page, 'Периоды')
@@ -10,12 +10,7 @@ const tiles = (page: Page) => page.getByRole('region', { name: 'Задачи д�
 const tile = (page: Page, title: string) => tiles(page).getByRole('button', { name: new RegExp(`^${title}`) })
 
 async function addUnscheduled(page: Page, title: string) {
-  await page.getByRole('button', { name: 'Добавить задачу' }).click()
-  const form = page.getByRole('dialog', { name: /Новая/ })
-  await form.getByLabel('Название').fill(title)
-  await form.getByRole('switch').uncheck()
-  await form.getByRole('button', { name: 'Сохранить' }).click()
-  await expect(form).toBeHidden()
+  await quickAdd(page, title)
 }
 
 /** The computed color a CSS custom property stands for, in the form getComputedStyle reports colors. */
@@ -116,14 +111,10 @@ test('у задачи, поставленной на время, на плитк
 
 test('перенесённая задача отмечена на плитке', async ({ page }) => {
   await openApp(page)
-  await page.getByRole('button', { name: 'Добавить задачу' }).click()
-  const form = page.getByRole('dialog', { name: /Новая/ })
-  await form.getByLabel('Название').fill('Разобрать документы')
-  await form.getByLabel('Срок').fill('2026-11-08')
-  await form.getByLabel('Дата в сетке').fill('2026-11-08')
-  await form.getByLabel('Начало').fill('10:00')
-  await form.getByLabel('Минут').fill('45')
-  await form.getByRole('button', { name: 'Сохранить' }).click()
+  await quickAdd(page, 'Разобрать документы')
+  const sheet = await openUnscheduledTask(page, 'Разобрать документы')
+  await editTask(page, sheet, { due: '2026-11-08', scheduledDate: '2026-11-08', start: '10:00', minutes: 45 })
+  await sheet.getByRole('button', { name: 'Закрыть' }).click()
   await addTask(page, { title: 'Зарядка', start: '09:00', minutes: 20 })
 
   await page.reload() // yesterday's unfinished task rolls over on start

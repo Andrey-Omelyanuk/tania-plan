@@ -24,6 +24,7 @@ A single client-side application with no backend. It has no accounts, sync, remi
 - Domain logic is pure and clock/time-zone injectable; the repository orchestrates persistence.
 - UI reads `PlannerData` through `useSyncExternalStore`; every mutation goes through `PlannerRepository`.
 - Comments explain "why", not "what".
+- "Показать" результат пользователю значит закоммитить все изменения и запушить в `main`: GitHub Actions сам проверит и выложит `web/` на GitHub Pages. Локальный dev-сервер для показа не поднимаем.
 
 ## Non-Obvious Rules
 - Offline operation and "no requests except own files" are tested product rules (`web/e2e/pwa.spec.ts`).

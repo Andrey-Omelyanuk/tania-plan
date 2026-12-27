@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, openTab } from './helpers'
+import { openApp, openTab, editTask, openUnscheduledTask, quickAdd } from './helpers'
 
 // The app opens on Monday, 9 November 2026 (see helpers): week 9–15 November, November starts on
 // a Sunday and ends on a Monday.
@@ -19,23 +19,17 @@ async function addTask(
   page: Page,
   task: { title: string; horizon?: 'День' | 'Неделя' | 'Месяц' | 'Год'; due: string; slot?: { date: string; start: string } },
 ) {
-  await page.getByRole('button', { name: 'Добавить задачу' }).click()
-  const form = page.getByRole('dialog', { name: /Новая/ })
-  await form.getByLabel('Название').fill(task.title)
-  if (task.horizon) {
-    await form.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: task.horizon, exact: true }).click()
-  }
-  await form.getByLabel('Срок').fill(task.due)
-  if (task.slot) {
-    await form.getByRole('switch').check()
-    await form.getByLabel('Дата в сетке').fill(task.slot.date)
-    await form.getByLabel('Начало').fill(task.slot.start)
-    await form.getByLabel('Минут').fill('60')
-  } else {
-    await form.getByRole('switch').uncheck()
-  }
-  await form.getByRole('button', { name: 'Сохранить' }).click()
-  await expect(form).toBeHidden()
+  await quickAdd(page, task.title)
+  const sheet = await openUnscheduledTask(page, task.title)
+  await editTask(page, sheet, {
+    horizon: task.horizon,
+    due: task.due,
+    scheduledDate: task.slot?.date,
+    start: task.slot?.start,
+    minutes: task.slot ? 60 : undefined,
+  })
+  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(sheet).toBeHidden()
 }
 
 test('неделя на «Периодах» показана семью днями с понедельника по воскресенье', async ({ page }) => {

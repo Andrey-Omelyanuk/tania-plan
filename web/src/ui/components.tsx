@@ -1,8 +1,8 @@
-import { useEffect, useId, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import type { Importance, Task } from '../domain'
 import { useBackClose } from './backStack'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth } from './format'
-import { ChevronLeft, ChevronRight, Close } from './icons'
+import { ChevronLeft, ChevronRight, Close, Plus } from './icons'
 
 export function DateNav({
   label,
@@ -60,6 +60,48 @@ export function Segmented<T extends string>({
         </button>
       ))}
     </div>
+  )
+}
+
+/** One-line add, like a note: type a title and press Enter. */
+export function QuickAdd({
+  label,
+  placeholder,
+  submitLabel,
+  onAdd,
+}: {
+  label: string
+  placeholder?: string
+  submitLabel: string
+  onAdd: (title: string) => void
+}) {
+  const [title, setTitle] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const trimmed = title.trim()
+    if (!trimmed) return
+    onAdd(trimmed)
+    setTitle('')
+    inputRef.current?.focus()
+  }
+
+  return (
+    <form className="quick-add" onSubmit={submit}>
+      <input
+        ref={inputRef}
+        className="input quick-add__input"
+        value={title}
+        placeholder={placeholder ?? label}
+        aria-label={label}
+        enterKeyHint="done"
+        onChange={(event) => setTitle(event.target.value)}
+      />
+      <button type="submit" className="button button--primary quick-add__button" aria-label={submitLabel} disabled={!title.trim()}>
+        <Plus size={22} />
+      </button>
+    </form>
   )
 }
 

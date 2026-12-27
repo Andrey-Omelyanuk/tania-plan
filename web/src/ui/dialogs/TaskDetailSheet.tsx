@@ -9,7 +9,7 @@ import {
   type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { ImportanceDot, ProgressBar, Sheet, TaskMarks } from '../components'
+import { ImportanceDot, ProgressBar, QuickAdd, Sheet, TaskMarks } from '../components'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, formatMinutes, fullDate } from '../format'
 import { Check, Copy, Edit, Play, Stop, Subtask, Trash } from '../icons'
 import { timeZone } from '../PlannerContext'
@@ -39,12 +39,13 @@ export function TaskDetailSheet({
   onStopTracking: (sessionId: string) => void
   onComplete: () => void
   onMarkNotDone: () => void
-  onAddSubtask: () => void
+  onAddSubtask: (title: string) => void
   onEdit: () => void
   onSaveTemplate: () => void
   onDelete: () => void
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
+  const [addingSubtask, setAddingSubtask] = useState(false)
   const tree = useMemo(() => new TaskTree(data.tasks), [data.tasks])
   const progress = useMemo(
     () =>
@@ -136,7 +137,7 @@ export function TaskDetailSheet({
         <button className="text-button" onClick={onEdit}>
           <Edit size={18} /> Изменить
         </button>
-        <button className="text-button" onClick={onAddSubtask}>
+        <button className="text-button" onClick={() => setAddingSubtask((open) => !open)}>
           <Subtask size={18} /> Подзадача
         </button>
         <button className="text-button" onClick={onSaveTemplate}>
@@ -146,6 +147,15 @@ export function TaskDetailSheet({
           <Trash size={18} /> Удалить
         </button>
       </div>
+
+      {addingSubtask && (
+        <QuickAdd
+          label="Новая подзадача"
+          placeholder="Название подзадачи"
+          submitLabel="Добавить подзадачу"
+          onAdd={onAddSubtask}
+        />
+      )}
 
       {isParent && (
         <section className="subtasks">

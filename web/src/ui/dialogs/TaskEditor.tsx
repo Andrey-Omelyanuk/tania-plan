@@ -5,7 +5,6 @@ import {
   MINUTES_PER_DAY,
   formatMinuteOfDay,
   isScheduled,
-  makeTask,
   parseLocalDate,
   scheduleTask,
   type Horizon,
@@ -13,40 +12,32 @@ import {
   type LocalDate,
   type Task,
 } from '../../domain'
-import { newId } from '../../data/ids'
 import { Field, Segmented, Sheet } from '../components'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, parseTime } from '../format'
-
-export interface TaskEditorState {
-  initialTask: Task | null
-  defaultDate: LocalDate
-  defaultHorizon: Horizon
-  parentId: string | null
-  suggestedStart: number
-}
 
 const QUICK_DURATIONS = [15, 30, 45, 60, 90, 120]
 
 export function TaskEditor({
-  state,
+  task,
+  defaultDate,
+  suggestedStart,
   onClose,
   onSave,
 }: {
-  state: TaskEditorState
+  task: Task
+  defaultDate: LocalDate
+  suggestedStart: number
   onClose: () => void
   onSave: (task: Task) => void
 }) {
-  const initial = state.initialTask
-  const [title, setTitle] = useState(initial?.title ?? '')
-  const [importance, setImportance] = useState<Importance>(initial?.importance ?? 'NORMAL')
-  const [horizon, setHorizon] = useState<Horizon>(initial?.horizon ?? state.defaultHorizon)
-  const [dueDate, setDueDate] = useState(initial?.dueDate ?? state.defaultDate)
-  const [scheduled, setScheduled] = useState(
-    initial ? isScheduled(initial) : state.parentId === null && state.defaultHorizon === 'DAY',
-  )
-  const [scheduledDate, setScheduledDate] = useState(initial?.scheduledDate ?? state.defaultDate)
-  const [start, setStart] = useState(formatMinuteOfDay(initial?.startMinute ?? state.suggestedStart))
-  const [duration, setDuration] = useState(String(initial && initial.durationMinutes > 0 ? initial.durationMinutes : 30))
+  const [title, setTitle] = useState(task.title)
+  const [importance, setImportance] = useState<Importance>(task.importance)
+  const [horizon, setHorizon] = useState<Horizon>(task.horizon)
+  const [dueDate, setDueDate] = useState(task.dueDate ?? defaultDate)
+  const [scheduled, setScheduled] = useState(isScheduled(task))
+  const [scheduledDate, setScheduledDate] = useState(task.scheduledDate ?? defaultDate)
+  const [start, setStart] = useState(formatMinuteOfDay(task.startMinute ?? suggestedStart))
+  const [duration, setDuration] = useState(String(task.durationMinutes > 0 ? task.durationMinutes : 30))
   const [error, setError] = useState<string | null>(null)
 
   const submit = () => {
@@ -54,17 +45,7 @@ export function TaskEditor({
     const due = parseLocalDate(dueDate)
     if (due === null) return setError('Укажите срок')
 
-    let task: Task = initial
-      ? { ...initial, title: title.trim(), importance, horizon, dueDate: due }
-      : makeTask({
-          id: newId(),
-          parentId: state.parentId,
-          title: title.trim(),
-          importance,
-          horizon,
-          dueDate: due,
-          createdAtMillis: Date.now(),
-        })
+    let updated: Task = { ...task, title: title.trim(), importance, horizon, dueDate: due }
 
     if (scheduled) {
       const date = parseLocalDate(scheduledDate)
@@ -74,18 +55,18 @@ export function TaskEditor({
       if (startMinute === null) return setError('Укажите время начала')
       if (!Number.isInteger(minutes) || minutes <= 0) return setError('Длительность должна быть больше нуля')
       if (startMinute + minutes > MINUTES_PER_DAY) return setError('Задача не должна выходить за сутки')
-      task = scheduleTask(task, date, startMinute, minutes)
+      updated = scheduleTask(updated, date, startMinute, minutes)
     } else {
-      task = { ...task, scheduledDate: null, startMinute: null, durationMinutes: 0 }
+      updated = { ...updated, scheduledDate: null, startMinute: null, durationMinutes: 0 }
     }
-    onSave(task)
+    onSave(updated)
   }
 
   return (
     <Sheet
       open
       full
-      title={initial ? 'Изменить задачу' : state.parentId ? 'Новая подзадача' : 'Новая задача'}
+      title="Изменить задачу"
       onClose={onClose}
       footer={
         <>
@@ -108,7 +89,6 @@ export function TaskEditor({
         <Field label="Название">
           <input
             className="input"
-            autoFocus={!initial}
             value={title}
             enterKeyHint="done"
             onChange={(e) => setTitle(e.target.value)}

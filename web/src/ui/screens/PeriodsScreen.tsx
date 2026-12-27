@@ -16,7 +16,7 @@ import {
   type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, EmptyState, Segmented, TaskRow } from '../components'
+import { DateNav, EmptyState, QuickAdd, Segmented, TaskRow } from '../components'
 import { Check, Close, Play } from '../icons'
 import {
   HORIZON_LABEL,
@@ -43,6 +43,7 @@ export function PeriodsScreen({
   data,
   horizon,
   onHorizonChange,
+  onAddTask,
   onDateChange,
   onTaskClick,
 }: {
@@ -51,6 +52,7 @@ export function PeriodsScreen({
   data: PlannerData
   horizon: Horizon
   onHorizonChange: (horizon: Horizon) => void
+  onAddTask: (title: string) => void
   onDateChange: (date: LocalDate) => void
   onTaskClick: (taskId: string) => void
 }) {
@@ -104,6 +106,15 @@ export function PeriodsScreen({
           onNext={() => goTo(shiftDate(date, period, 1))}
         />
       </header>
+
+      <QuickAdd
+        label="Новая задача"
+        submitLabel="Добавить задачу"
+        onAdd={(title) => {
+          setSelection(null)
+          onAddTask(title)
+        }}
+      />
 
       {horizon === 'WEEK' && (
         <div className="calendar calendar--week" role="group" aria-label="Календарь недели">

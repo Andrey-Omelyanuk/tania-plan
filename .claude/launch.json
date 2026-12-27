@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web-dev",
+      "runtimeExecutable": "./scripts/web-dev.sh",
+      "runtimeArgs": [],
+      "port": 5173
+    }
+  ]
+}
