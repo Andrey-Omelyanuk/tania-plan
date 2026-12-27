@@ -40,6 +40,7 @@ test('срок новой задачи равен открытой дате', as
   await openApp(page)
   await quickAdd(page, 'Позвонить')
   const sheet = await openUnscheduledTask(page, 'Позвонить')
+  await sheet.locator('summary').click()
 
   await expect(sheet).toContainText('9 ноября 2026')
 })

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } fr
 import type { Importance, Task } from '../domain'
 import { useBackClose } from './backStack'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth } from './format'
-import { ChevronLeft, ChevronRight, Close, Plus } from './icons'
+import { Check, ChevronLeft, ChevronRight, Close, Plus, Trash } from './icons'
 
 export function DateNav({
   label,
@@ -134,22 +134,79 @@ export function TaskMarks({ task }: { task: Task }) {
   )
 }
 
-export function TaskRow({ task, progress, onClick }: { task: Task; progress: number; onClick: () => void }) {
+export interface TaskRowActions {
+  onComplete?: () => void
+  onMarkNotDone?: () => void
+  onDelete?: () => void
+}
+
+export function TaskRow({
+  task,
+  progress,
+  onClick,
+  actions,
+}: {
+  task: Task
+  progress: number
+  onClick: () => void
+  actions?: TaskRowActions
+}) {
+  const open = !task.completed && !task.notDone
+  const hasActions = Boolean(actions && (actions.onDelete || (open && (actions.onComplete || actions.onMarkNotDone))))
   return (
-    <button className={`task-row importance-${task.importance.toLowerCase()}`} onClick={onClick}>
-      <div className="task-row__body">
-        <div className={task.completed || task.notDone ? 'task-row__title is-done' : 'task-row__title'}>
-          {task.title}
+    <div className={`task-row importance-${task.importance.toLowerCase()}`}>
+      <button className="task-row__open" onClick={onClick}>
+        <div className="task-row__body">
+          <div className={task.completed || task.notDone ? 'task-row__title is-done' : 'task-row__title'}>
+            {task.title}
+          </div>
+          <div className="task-row__meta">
+            <span>{HORIZON_LABEL[task.horizon]}</span>
+            {task.dueDate && <span>до {dayMonth(task.dueDate)}</span>}
+            <TaskMarks task={task} />
+          </div>
+          <ProgressBar percent={progress} />
         </div>
-        <div className="task-row__meta">
-          <span>{HORIZON_LABEL[task.horizon]}</span>
-          {task.dueDate && <span>до {dayMonth(task.dueDate)}</span>}
-          <TaskMarks task={task} />
+        <div className="task-row__percent">{progress}%</div>
+      </button>
+      {hasActions && actions && (
+        <div className="task-row__actions">
+          {open && actions.onComplete && (
+            <button
+              type="button"
+              className="task-row__action task-row__action--complete"
+              aria-label={`Выполнить: ${task.title}`}
+              title="Выполнено"
+              onClick={actions.onComplete}
+            >
+              <Check size={17} />
+            </button>
+          )}
+          {open && actions.onMarkNotDone && (
+            <button
+              type="button"
+              className="task-row__action"
+              aria-label={`Не выполнена: ${task.title}`}
+              title="Не выполнена"
+              onClick={actions.onMarkNotDone}
+            >
+              <Close size={17} />
+            </button>
+          )}
+          {actions.onDelete && (
+            <button
+              type="button"
+              className="task-row__action task-row__action--delete"
+              aria-label={`Удалить: ${task.title}`}
+              title="Удалить"
+              onClick={actions.onDelete}
+            >
+              <Trash size={17} />
+            </button>
+          )}
         </div>
-        <ProgressBar percent={progress} />
-      </div>
-      <div className="task-row__percent">{progress}%</div>
-    </button>
+      )}
+    </div>
   )
 }
 

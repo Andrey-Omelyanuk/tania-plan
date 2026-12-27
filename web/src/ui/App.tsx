@@ -40,6 +40,7 @@ export function App() {
   const [manualTaskId, setManualTaskId] = useState<string | null>(null)
   const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
   const [templateToDelete, setTemplateToDelete] = useState<string | null>(null)
+  const [taskToDelete, setTaskToDelete] = useState<string | null>(null)
   const [pendingImport, setPendingImport] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
@@ -62,6 +63,18 @@ export function App() {
     if (outcome.type === 'NeedsManualTime') setManualTaskId(taskId)
     else if (outcome.type === 'Rejected') notify(outcome.reason)
     else notify('Задача выполнена')
+  }
+
+  const markNotDone = (taskId: string) => {
+    repository.markNotDone(taskId)
+    notify('Отмечено как не выполнена')
+  }
+
+  const removeTask = (taskId: string) => {
+    repository.deleteTask(taskId)
+    setDetailTaskId((id) => (id === taskId ? null : id))
+    setEditingTaskId((id) => (id === taskId ? null : id))
+    notify('Задача удалена')
   }
 
   const suggestedStart = () => {
@@ -108,6 +121,9 @@ export function App() {
             onDayViewChange={(dayView) => repository.updateSettings({ ...data.settings, dayView })}
             onAddTask={(title) => addQuickTask(title, 'DAY')}
             onTaskClick={setDetailTaskId}
+            onCompleteTask={complete}
+            onMarkNotDone={markNotDone}
+            onDeleteTask={setTaskToDelete}
             onStartTracking={(id) => repository.startTracking(id)}
             onStopTracking={(id) => repository.stopTracking(id)}
             onMoveTask={(id, start) => repository.moveTask(id, start)}
@@ -123,6 +139,9 @@ export function App() {
             onAddTask={(title) => addQuickTask(title, periodHorizon)}
             onDateChange={setDate}
             onTaskClick={setDetailTaskId}
+            onCompleteTask={complete}
+            onMarkNotDone={markNotDone}
+            onDeleteTask={setTaskToDelete}
           />
         )}
         {tab === 'TEMPLATES' && (
@@ -188,9 +207,8 @@ export function App() {
           onStopTracking={(id) => repository.stopTracking(id)}
           onComplete={() => complete(detailTask.id)}
           onMarkNotDone={() => {
-            repository.markNotDone(detailTask.id)
+            markNotDone(detailTask.id)
             setDetailTaskId(null)
-            notify('Отмечено как не выполнена')
           }}
           onAddSubtask={(title) => {
             repository.addTask(
@@ -206,11 +224,7 @@ export function App() {
           }}
           onEdit={() => setEditingTaskId(detailTask.id)}
           onSaveTemplate={() => setTemplateTaskId(detailTask.id)}
-          onDelete={() => {
-            repository.deleteTask(detailTask.id)
-            setDetailTaskId(null)
-            notify('Задача удалена')
-          }}
+          onDelete={() => removeTask(detailTask.id)}
         />
       )}
 
@@ -254,6 +268,19 @@ export function App() {
           }}
         />
       )}
+
+      <ConfirmDialog
+        open={taskToDelete !== null}
+        title="Удалить задачу?"
+        text="Задача и все её подзадачи будут удалены вместе с отработанным временем."
+        confirmText="Удалить"
+        danger
+        onCancel={() => setTaskToDelete(null)}
+        onConfirm={() => {
+          if (taskToDelete) removeTask(taskToDelete)
+          setTaskToDelete(null)
+        }}
+      />
 
       <ConfirmDialog
         open={templateToDelete !== null}

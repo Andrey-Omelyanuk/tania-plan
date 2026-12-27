@@ -36,6 +36,9 @@ export function DayScreen({
   onDayViewChange,
   onAddTask,
   onTaskClick,
+  onCompleteTask,
+  onMarkNotDone,
+  onDeleteTask,
   onStartTracking,
   onStopTracking,
   onMoveTask,
@@ -47,6 +50,9 @@ export function DayScreen({
   onDayViewChange: (view: DayView) => void
   onAddTask: (title: string) => void
   onTaskClick: (taskId: string) => void
+  onCompleteTask: (taskId: string) => void
+  onMarkNotDone: (taskId: string) => void
+  onDeleteTask: (taskId: string) => void
   onStartTracking: (taskId: string) => void
   onStopTracking: (sessionId: string) => void
   onMoveTask: (taskId: string, startMinute: number) => void
@@ -127,7 +133,17 @@ export function DayScreen({
         <section className="unscheduled" aria-label="Задачи дня без времени">
           <div className="section-title">Без времени</div>
           {unscheduled.map((task) => (
-            <TaskRow key={task.id} task={task} progress={progress.percent(task.id)} onClick={() => onTaskClick(task.id)} />
+            <TaskRow
+              key={task.id}
+              task={task}
+              progress={progress.percent(task.id)}
+              onClick={() => onTaskClick(task.id)}
+              actions={{
+                onComplete: () => onCompleteTask(task.id),
+                onMarkNotDone: () => onMarkNotDone(task.id),
+                onDelete: () => onDeleteTask(task.id),
+              }}
+            />
           ))}
         </section>
       )}

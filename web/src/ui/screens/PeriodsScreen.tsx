@@ -46,6 +46,9 @@ export function PeriodsScreen({
   onAddTask,
   onDateChange,
   onTaskClick,
+  onCompleteTask,
+  onMarkNotDone,
+  onDeleteTask,
 }: {
   date: LocalDate
   today: LocalDate
@@ -55,6 +58,9 @@ export function PeriodsScreen({
   onAddTask: (title: string) => void
   onDateChange: (date: LocalDate) => void
   onTaskClick: (taskId: string) => void
+  onCompleteTask: (taskId: string) => void
+  onMarkNotDone: (taskId: string) => void
+  onDeleteTask: (taskId: string) => void
 }) {
   const period = horizonToPeriodType(horizon)
   // Paging and switching the horizon drop the selection. The date is shared with other screens and
@@ -183,7 +189,17 @@ export function PeriodsScreen({
             <EmptyState {...emptyText(horizon, selected)} />
           ) : (
             tasks.map((task) => (
-              <TaskRow key={task.id} task={task} progress={progress.percent(task.id)} onClick={() => onTaskClick(task.id)} />
+              <TaskRow
+                key={task.id}
+                task={task}
+                progress={progress.percent(task.id)}
+                onClick={() => onTaskClick(task.id)}
+                actions={{
+                  onComplete: () => onCompleteTask(task.id),
+                  onMarkNotDone: () => onMarkNotDone(task.id),
+                  onDelete: () => onDeleteTask(task.id),
+                }}
+              />
             ))
           )}
         </section>

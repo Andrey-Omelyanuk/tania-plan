@@ -11,7 +11,7 @@ import {
 import type { PlannerData } from '../../data/plannerData'
 import { ImportanceDot, ProgressBar, QuickAdd, Sheet, TaskMarks } from '../components'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, formatMinutes, fullDate } from '../format'
-import { Check, Copy, Edit, Play, Stop, Subtask, Trash } from '../icons'
+import { Check, ChevronRight, Copy, Edit, Play, Stop, Subtask, Trash } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -70,34 +70,6 @@ export function TaskDetailSheet({
         </span>
         <span className="badge">{HORIZON_LABEL[task.horizon]}</span>
         <TaskMarks task={task} />
-      </div>
-
-      <dl className="detail__facts">
-        <div>
-          <dt>Срок</dt>
-          <dd>{task.dueDate ? fullDate(task.dueDate) : '—'}</dd>
-        </div>
-        <div>
-          <dt>В плане</dt>
-          <dd>
-            {task.startMinute === null || task.scheduledDate === null
-              ? '—'
-              : `${formatMinuteOfDay(task.startMinute)}–${formatMinuteOfDay(task.startMinute + task.durationMinutes)}`}
-          </dd>
-        </div>
-        <div>
-          <dt>План</dt>
-          <dd data-testid="planned">{formatMinutes(task.durationMinutes)}</dd>
-        </div>
-        <div>
-          <dt>Факт</dt>
-          <dd data-testid="actual">{formatMinutes(actual)}</dd>
-        </div>
-      </dl>
-
-      <div className="detail__progress">
-        <ProgressBar percent={percent} label="Выполнение" />
-        <span>{percent}%</span>
       </div>
 
       {session ? (
@@ -163,6 +135,42 @@ export function TaskDetailSheet({
           <SubtaskList parentId={task.id} depth={0} tree={tree} percentOf={(id) => progress.percent(id)} onOpenTask={onOpenTask} />
         </section>
       )}
+
+      <details className="detail__more">
+        <summary>
+          <span>Подробнее</span>
+          <ChevronRight size={18} />
+        </summary>
+        <div className="detail__more-body">
+          <dl className="detail__facts">
+            <div>
+              <dt>Срок</dt>
+              <dd>{task.dueDate ? fullDate(task.dueDate) : '—'}</dd>
+            </div>
+            <div>
+              <dt>В плане</dt>
+              <dd>
+                {task.startMinute === null || task.scheduledDate === null
+                  ? '—'
+                  : `${formatMinuteOfDay(task.startMinute)}–${formatMinuteOfDay(task.startMinute + task.durationMinutes)}`}
+              </dd>
+            </div>
+            <div>
+              <dt>План</dt>
+              <dd data-testid="planned">{formatMinutes(task.durationMinutes)}</dd>
+            </div>
+            <div>
+              <dt>Факт</dt>
+              <dd data-testid="actual">{formatMinutes(actual)}</dd>
+            </div>
+          </dl>
+
+          <div className="detail__progress">
+            <ProgressBar percent={percent} label="Выполнение" />
+            <span>{percent}%</span>
+          </div>
+        </div>
+      </details>
 
       <ConfirmDialog
         open={confirmDelete}
