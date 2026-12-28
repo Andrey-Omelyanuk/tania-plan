@@ -172,25 +172,35 @@ function readDayMood(value: unknown): DayMoodEntry | null {
 function readWorkout(value: unknown): TrainingWorkout | null {
   if (!isObject(value) || typeof value.id !== 'string') return null
   const day = int(value.dayOfWeek)
+  const weeks = int(value.weekCount)
   return {
     id: value.id,
     title: typeof value.title === 'string' ? value.title : 'Тренировка',
     dayOfWeek: day !== null && day >= 1 && day <= 7 ? day : 1,
     exercises: list(value.exercises).flatMap((item) => optional(readExercise(item))),
+    weekCount: weeks !== null && weeks >= 1 ? weeks : 1,
   }
+}
+
+function readStringMatrix(value: unknown): string[][] {
+  const items = list(value)
+  if (items.every((item) => typeof item === 'string')) {
+    const flat = items.map((item) => (typeof item === 'string' ? item : ''))
+    return flat.length > 0 ? [flat] : []
+  }
+  return items.map((week) => list(week).map((item) => (typeof item === 'string' ? item : '')))
 }
 
 function readExercise(value: unknown): TrainingExercise | null {
   if (!isObject(value) || typeof value.id !== 'string') return null
   const sets = int(value.sets)
-  const strings = (raw: unknown) => list(raw).map((item) => (typeof item === 'string' ? item : ''))
   return {
     id: value.id,
     name: typeof value.name === 'string' ? value.name : '',
     sets: sets !== null && sets >= 0 ? sets : 0,
     reference: typeof value.reference === 'string' ? value.reference : '',
-    weights: strings(value.weights),
-    reps: strings(value.reps),
+    weights: readStringMatrix(value.weights),
+    reps: readStringMatrix(value.reps),
   }
 }
 

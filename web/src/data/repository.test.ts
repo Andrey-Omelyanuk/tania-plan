@@ -151,7 +151,17 @@ describe('PlannerRepository', () => {
       id: 'w',
       title: 'Тренировка 1',
       dayOfWeek: 3,
-      exercises: [{ id: 'e', name: 'Присед', sets: 4, reference: 'Спина ровно', weights: ['20'], reps: ['8'] }],
+      exercises: [
+        {
+          id: 'e',
+          name: 'Присед',
+          sets: 4,
+          reference: 'Спина ровно',
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ],
+      weekCount: 1,
     }
     repo.saveWorkout(workout)
     expect(repo.data.workouts).toEqual([workout])

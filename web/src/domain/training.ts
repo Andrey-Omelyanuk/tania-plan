@@ -14,10 +14,10 @@ export interface TrainingExercise {
   readonly sets: number
   /** Reference/comment shown in the left part of the row. */
   readonly reference: string
-  /** Weight in kg per set, kept as typed text. */
-  readonly weights: string[]
-  /** Repetitions per set, kept as typed text. */
-  readonly reps: string[]
+  /** [week][set] weight in kg per set, kept as typed text. */
+  readonly weights: string[][]
+  /** [week][set] repetitions per set, kept as typed text. */
+  readonly reps: string[][]
 }
 
 export interface TrainingWorkout {
@@ -26,6 +26,7 @@ export interface TrainingWorkout {
   /** ISO weekday 1..7, chosen in the header. */
   readonly dayOfWeek: number
   readonly exercises: TrainingExercise[]
+  readonly weekCount: number
 }
 
 export function newTrainingExercise(id: string, sets = 3): TrainingExercise {
@@ -42,12 +43,57 @@ export function newTrainingWorkout(args: {
     title: `Тренировка ${args.number}`,
     dayOfWeek: 1,
     exercises: [newTrainingExercise(args.exerciseId)],
+    weekCount: 1,
   }
+}
+
+export function trainingWeekValue(
+  exercise: TrainingExercise,
+  field: 'weights' | 'reps',
+  weekIndex: number,
+  setIndex: number,
+): string {
+  return exercise[field][weekIndex]?.[setIndex] ?? ''
+}
+
+function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
+  const active = workout.exercises.filter((exercise) => exercise.sets > 0)
+  if (active.length === 0) return false
+  return active.every((exercise) => {
+    for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
+      if (trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() === '') return false
+      if (trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() === '') return false
+    }
+    return true
+  })
 }
 
 export const TrainingEngine = {
   /** Columns in the week block equal the largest number of sets among exercises. */
   maxSets(workout: TrainingWorkout): number {
     return workout.exercises.reduce((max, exercise) => Math.max(max, exercise.sets), 0) || 1
+  },
+
+  /** Once the last week is completely filled, the next week appears automatically. */
+  addNextWeekIfComplete(workout: TrainingWorkout): TrainingWorkout {
+    if (workout.weekCount >= 52) return workout
+    if (!weekIsFilled(workout, workout.weekCount - 1)) return workout
+    return { ...workout, weekCount: workout.weekCount + 1 }
+  },
+
+  /** Copies the previous week's kg values into the current week, keeping reps empty. */
+  copyPreviousWeekWeights(workout: TrainingWorkout, weekIndex: number): TrainingWorkout {
+    if (weekIndex <= 0) return workout
+    return {
+      ...workout,
+      exercises: workout.exercises.map((exercise) => {
+        const previous = exercise.weights[weekIndex - 1] ?? []
+        const copied = Array.from({ length: exercise.sets }, (_, setIndex) => previous[setIndex] ?? '')
+        const weights = [...exercise.weights]
+        while (weights.length <= weekIndex) weights.push([])
+        weights[weekIndex] = copied
+        return { ...exercise, weights }
+      }),
+    }
   },
 }

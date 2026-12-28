@@ -61,8 +61,16 @@ function sampleData(now: number): PlannerData {
         title: 'Тренировка 1',
         dayOfWeek: 1,
         exercises: [
-          { id: 'e', name: 'Присед', sets: 3, reference: 'Спина ровно', weights: ['20', '25', ''], reps: ['8', '6', ''] },
+          {
+            id: 'e',
+            name: 'Присед',
+            sets: 3,
+            reference: 'Спина ровно',
+            weights: [['20', '25', '']],
+            reps: [['8', '6', '']],
+          },
         ],
+        weekCount: 1,
       },
     ],
     settings: {

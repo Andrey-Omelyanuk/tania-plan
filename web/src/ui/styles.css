@@ -20,7 +20,7 @@
   --danger: #d47b86;
   --danger-soft: #fbe9ec;
   --important: #da7e8d;
-  --normal: #d6bc74;
+  --normal: #c9c7c1;
   --unimportant: #aeaaa4;
   --now: #d47b86;
   --shadow: 0 1px 2px rgb(60 58 50 / 0.06), 0 4px 14px rgb(60 58 50 / 0.05);
@@ -54,7 +54,7 @@
     --danger: #ea9aa5;
     --danger-soft: #432c31;
     --important: #ea9aa5;
-    --normal: #d9c28a;
+    --normal: #b8b6b0;
     --unimportant: #a9a6a0;
     --now: #ea9aa5;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -83,7 +83,7 @@
   --danger: #ea9aa5;
   --danger-soft: #432c31;
   --important: #ea9aa5;
-  --normal: #d9c28a;
+  --normal: #b8b6b0;
   --unimportant: #a9a6a0;
   --now: #ea9aa5;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
@@ -1599,9 +1599,79 @@ button:disabled {
   gap: 14px;
 }
 
+.training__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.training-card {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 14px 14px 14px 16px;
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  text-align: left;
+  color: var(--text);
+}
+
+.training-card:active {
+  filter: brightness(0.98);
+}
+
+.training-card__body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.training-card__title {
+  font-weight: 700;
+  font-size: 16px;
+  overflow-wrap: anywhere;
+}
+
+.training-card__meta {
+  color: var(--text-2);
+  font-size: 13px;
+}
+
 .training__add-workout,
 .training__add-exercise {
   width: 100%;
+}
+
+.training-weeks {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+
+.training-week {
+  flex-shrink: 0;
+  padding: 7px 12px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--text-2);
+  font-size: 13px;
+  font-weight: 650;
+}
+
+.training-week.is-active {
+  background: var(--primary-soft);
+  color: var(--primary-strong);
+  box-shadow: inset 0 0 0 1.5px var(--primary);
+}
+
+.training__copy-week {
+  align-self: flex-start;
+  padding: 4px 0;
 }
 
 .training-workout {
@@ -1694,21 +1764,33 @@ button:disabled {
   background: var(--surface);
 }
 
-.training-table__name-wrap {
-  display: flex;
-  align-items: center;
-  gap: 3px;
+.training-table__exercise-cell {
+  padding: 0 !important;
 }
 
-.training-table__remove {
-  display: grid;
-  place-items: center;
-  width: 26px;
-  height: 26px;
+.training__exercise-name {
+  display: block;
+  width: 100%;
+  min-height: 46px;
+  padding: 6px 8px;
   border-radius: 8px;
-  color: var(--danger);
-  background: var(--danger-soft);
-  flex-shrink: 0;
+  text-align: left;
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--text);
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.training__exercise-name:active {
+  background: var(--primary-soft);
+}
+
+.training__hint {
+  margin: 0;
+  color: var(--text-2);
+  font-size: 12px;
+  line-height: 1.35;
 }
 
 .training__input {

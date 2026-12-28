@@ -1,15 +1,16 @@
-import { Fragment } from 'react'
+import { Fragment, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import {
   TRAINING_DAYS,
   TrainingEngine,
   newTrainingExercise,
   newTrainingWorkout,
+  trainingWeekValue,
   type TrainingExercise,
   type TrainingWorkout,
 } from '../../domain'
 import { newId } from '../../data/ids'
-import { EmptyState } from '../components'
-import { Close, Plus, Trash } from '../icons'
+import { EmptyState, Field, Sheet } from '../components'
+import { ChevronRight, Copy, Plus, Trash } from '../icons'
 
 export function TrainingScreen({
   workouts,
@@ -20,10 +21,11 @@ export function TrainingScreen({
   onSaveWorkout: (workout: TrainingWorkout) => void
   onDeleteWorkout: (workoutId: string) => void
 }) {
+  const [openId, setOpenId] = useState<string | null>(null)
+  const openWorkout = openId ? workouts.find((workout) => workout.id === openId) ?? null : null
+
   const createWorkout = () =>
-    onSaveWorkout(
-      newTrainingWorkout({ id: newId(), exerciseId: newId(), number: workouts.length + 1 }),
-    )
+    onSaveWorkout(newTrainingWorkout({ id: newId(), exerciseId: newId(), number: workouts.length + 1 }))
 
   return (
     <div className="training">
@@ -36,36 +38,76 @@ export function TrainingScreen({
         </>
       ) : (
         <>
-          {workouts.map((workout) => (
-            <WorkoutBlock
-              key={workout.id}
-              workout={workout}
-              onSave={onSaveWorkout}
-              onDelete={() => onDeleteWorkout(workout.id)}
-            />
-          ))}
+          <div className="training__list">
+            {workouts.map((workout) => {
+              const day = TRAINING_DAYS.find(([value]) => value === workout.dayOfWeek)?.[1] ?? 'Пн'
+              return (
+                <button
+                  type="button"
+                  key={workout.id}
+                  className="training-card"
+                  onClick={() => setOpenId(workout.id)}
+                >
+                  <span className="training-card__body">
+                    <span className="training-card__title">{workout.title || 'Тренировка'}</span>
+                    <span className="training-card__meta">
+                      {day} · упражнений: {workout.exercises.length} · недель: {workout.weekCount}
+                    </span>
+                  </span>
+                  <ChevronRight size={20} />
+                </button>
+              )
+            })}
+          </div>
           <button type="button" className="button button--wide training__add-workout" onClick={createWorkout}>
             <Plus size={18} /> Добавить тренировку
           </button>
         </>
       )}
+
+      {openWorkout && (
+        <WorkoutEditor
+          key={openWorkout.id}
+          workout={openWorkout}
+          onClose={() => setOpenId(null)}
+          onSave={onSaveWorkout}
+          onDelete={() => {
+            onDeleteWorkout(openWorkout.id)
+            setOpenId(null)
+          }}
+        />
+      )}
     </div>
   )
 }
 
-function WorkoutBlock({
+function WorkoutEditor({
   workout,
+  onClose,
   onSave,
   onDelete,
 }: {
   workout: TrainingWorkout
+  onClose: () => void
   onSave: (workout: TrainingWorkout) => void
   onDelete: () => void
 }) {
+  const [activeWeek, setActiveWeek] = useState(0)
+  const [menuExerciseId, setMenuExerciseId] = useState<string | null>(null)
   const maxSets = TrainingEngine.maxSets(workout)
   const setIndexes = Array.from({ length: maxSets }, (_, index) => index)
+  const weeks = Array.from({ length: workout.weekCount }, (_, index) => index)
+  const menuExercise = menuExerciseId
+    ? workout.exercises.find((exercise) => exercise.id === menuExerciseId) ?? null
+    : null
+  const menuNumber = menuExercise ? workout.exercises.findIndex((exercise) => exercise.id === menuExercise.id) + 1 : 1
 
-  const update = (patch: Partial<TrainingWorkout>) => onSave({ ...workout, ...patch })
+  const commit = (next: TrainingWorkout) => {
+    const extended = TrainingEngine.addNextWeekIfComplete(next)
+    if (extended.weekCount > next.weekCount) setActiveWeek(extended.weekCount - 1)
+    onSave(extended)
+  }
+  const update = (patch: Partial<TrainingWorkout>) => commit({ ...workout, ...patch })
   const updateExercise = (exerciseId: string, updater: (exercise: TrainingExercise) => TrainingExercise) =>
     update({
       exercises: workout.exercises.map((exercise) =>
@@ -76,15 +118,25 @@ function WorkoutBlock({
     update({ exercises: workout.exercises.filter((exercise) => exercise.id !== exerciseId) })
   const addExercise = () =>
     update({ exercises: [...workout.exercises, newTrainingExercise(newId())] })
-  const setCell = (exercise: TrainingExercise, field: 'weights' | 'reps', index: number, value: string) => {
-    const next = [...exercise[field]]
-    while (next.length <= index) next.push('')
-    next[index] = value
-    updateExercise(exercise.id, (current) => ({ ...current, [field]: next }))
+  const setCell = (
+    exercise: TrainingExercise,
+    field: 'weights' | 'reps',
+    setIndex: number,
+    value: string,
+  ) => {
+    updateExercise(exercise.id, (current) => {
+      const matrix = current[field].map((week) => [...week])
+      while (matrix.length <= activeWeek) matrix.push([])
+      const values = [...(matrix[activeWeek] ?? [])]
+      while (values.length <= setIndex) values.push('')
+      values[setIndex] = value
+      matrix[activeWeek] = values
+      return { ...current, [field]: matrix }
+    })
   }
 
   return (
-    <section className="training-workout" aria-label={workout.title || 'Тренировка'}>
+    <Sheet open full title={workout.title || 'Тренировка'} onClose={onClose}>
       <header className="training-workout__header">
         <input
           className="input training-workout__title"
@@ -117,8 +169,36 @@ function WorkoutBlock({
         </button>
       </header>
 
+      <div className="training-weeks" role="tablist" aria-label="Недели тренировки">
+        {weeks.map((week) => (
+          <button
+            key={week}
+            type="button"
+            role="tab"
+            aria-selected={week === activeWeek}
+            className={week === activeWeek ? 'training-week is-active' : 'training-week'}
+            onClick={() => setActiveWeek(week)}
+          >
+            Неделя {week + 1}
+          </button>
+        ))}
+      </div>
+
+      {activeWeek > 0 && (
+        <button
+          type="button"
+          className="text-button training__copy-week"
+          onClick={() => commit(TrainingEngine.copyPreviousWeekWeights(workout, activeWeek))}
+        >
+          <Copy size={16} /> Скопировать кг с прошлой недели
+        </button>
+      )}
+
       <div className="training-scroll">
-        <table className="training-table" aria-label={`Таблица тренировки «${workout.title || 'Тренировка'}»`}>
+        <table
+          className="training-table"
+          aria-label={`Таблица тренировки «${workout.title || 'Тренировка'}», неделя ${activeWeek + 1}`}
+        >
           <thead>
             <tr>
               <th rowSpan={2} scope="col" className="training-table__col-name">
@@ -131,7 +211,7 @@ function WorkoutBlock({
                 Ориентир
               </th>
               <th colSpan={maxSets} scope="colgroup">
-                Неделя 1
+                Неделя {activeWeek + 1}
               </th>
             </tr>
             <tr>
@@ -149,25 +229,11 @@ function WorkoutBlock({
                 <Fragment key={exercise.id}>
                   <tr>
                     <td rowSpan={2} className="training-table__exercise-cell">
-                      <div className="training-table__name-wrap">
-                        <input
-                          className="training__input"
-                          aria-label={`Упражнение ${number}`}
-                          placeholder="Название упражнения"
-                          value={exercise.name}
-                          onChange={(event) =>
-                            updateExercise(exercise.id, (current) => ({ ...current, name: event.target.value }))
-                          }
-                        />
-                        <button
-                          type="button"
-                          className="training-table__remove"
-                          aria-label={`Удалить упражнение ${number}`}
-                          onClick={() => removeExercise(exercise.id)}
-                        >
-                          <Close size={14} />
-                        </button>
-                      </div>
+                      <ExerciseNameButton
+                        number={number}
+                        name={exercise.name}
+                        onLongPress={() => setMenuExerciseId(exercise.id)}
+                      />
                     </td>
                     <td rowSpan={2} className="training-table__sets-cell">
                       <input
@@ -202,7 +268,7 @@ function WorkoutBlock({
                             inputMode="decimal"
                             aria-label={`Вес, упражнение ${number}, подход ${setIndex + 1}`}
                             placeholder="кг"
-                            value={exercise.weights[setIndex] ?? ''}
+                            value={trainingWeekValue(exercise, 'weights', activeWeek, setIndex)}
                             onChange={(event) => setCell(exercise, 'weights', setIndex, event.target.value)}
                           />
                         </td>
@@ -221,7 +287,7 @@ function WorkoutBlock({
                             inputMode="numeric"
                             aria-label={`Повторы, упражнение ${number}, подход ${setIndex + 1}`}
                             placeholder="повт"
-                            value={exercise.reps[setIndex] ?? ''}
+                            value={trainingWeekValue(exercise, 'reps', activeWeek, setIndex)}
                             onChange={(event) => setCell(exercise, 'reps', setIndex, event.target.value)}
                           />
                         </td>
@@ -237,9 +303,144 @@ function WorkoutBlock({
         </table>
       </div>
 
-      <button type="button" className="button training__add-exercise" onClick={addExercise}>
+      <p className="training__hint">
+        Долгое нажатие на упражнение — изменить текст или удалить. Когда все вес и повторы недели заполнены,
+        появится следующая неделя.
+      </p>
+
+      <button type="button" className="button button--wide training__add-exercise" onClick={addExercise}>
         <Plus size={16} /> Добавить упражнение
       </button>
-    </section>
+
+      {menuExercise && (
+        <ExerciseMenu
+          key={menuExercise.id}
+          exercise={menuExercise}
+          number={menuNumber}
+          onClose={() => setMenuExerciseId(null)}
+          onRename={(name) => {
+            updateExercise(menuExercise.id, (current) => ({ ...current, name }))
+            setMenuExerciseId(null)
+          }}
+          onDelete={() => {
+            removeExercise(menuExercise.id)
+            setMenuExerciseId(null)
+          }}
+        />
+      )}
+    </Sheet>
+  )
+}
+
+function ExerciseNameButton({
+  number,
+  name,
+  onLongPress,
+}: {
+  number: number
+  name: string
+  onLongPress: () => void
+}) {
+  const timer = useRef<number | undefined>(undefined)
+  const start = useRef<{ x: number; y: number } | null>(null)
+  const longPressed = useRef(false)
+
+  useEffect(() => () => window.clearTimeout(timer.current), [])
+
+  const clear = () => {
+    window.clearTimeout(timer.current)
+    timer.current = undefined
+    start.current = null
+  }
+
+  const pointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
+    if (event.button !== 0) return
+    longPressed.current = false
+    start.current = { x: event.clientX, y: event.clientY }
+    timer.current = window.setTimeout(() => {
+      timer.current = undefined
+      longPressed.current = true
+      navigator.vibrate?.(15)
+      onLongPress()
+    }, 450)
+  }
+
+  return (
+    <button
+      type="button"
+      className="training__exercise-name"
+      aria-label={`Упражнение ${number}: ${name || 'без названия'}`}
+      title="Долгое нажатие — изменить или удалить"
+      onPointerDown={pointerDown}
+      onPointerMove={(event) => {
+        const origin = start.current
+        if (origin && Math.hypot(event.clientX - origin.x, event.clientY - origin.y) > 8) clear()
+      }}
+      onPointerUp={clear}
+      onPointerCancel={clear}
+      onPointerLeave={clear}
+      onContextMenu={(event) => {
+        event.preventDefault()
+        clear()
+        onLongPress()
+      }}
+      onClick={() => {
+        longPressed.current = false
+      }}
+    >
+      {name || 'Название упражнения'}
+    </button>
+  )
+}
+
+function ExerciseMenu({
+  exercise,
+  number,
+  onClose,
+  onRename,
+  onDelete,
+}: {
+  exercise: TrainingExercise
+  number: number
+  onClose: () => void
+  onRename: (name: string) => void
+  onDelete: () => void
+}) {
+  const [mode, setMode] = useState<'actions' | 'rename'>('actions')
+  const [text, setText] = useState(exercise.name)
+
+  return (
+    <Sheet
+      open
+      title={mode === 'actions' ? exercise.name || `Упражнение ${number}` : 'Изменить текст'}
+      onClose={onClose}
+      footer={
+        mode === 'rename' ? (
+          <>
+            <button type="button" className="button" onClick={() => setMode('actions')}>
+              Назад
+            </button>
+            <button type="button" className="button button--primary" onClick={() => onRename(text.trim())}>
+              Сохранить
+            </button>
+          </>
+        ) : undefined
+      }
+    >
+      {mode === 'actions' ? (
+        <>
+          <button type="button" className="button button--wide" onClick={() => setMode('rename')}>
+            Изменить текст
+          </button>
+          <button type="button" className="button button--danger button--wide" onClick={onDelete}>
+            Удалить
+          </button>
+        </>
+      ) : (
+        <Field label="Название упражнения">
+          <input className="input" autoFocus value={text} onChange={(event) => setText(event.target.value)} />
+        </Field>
+      )}
+    </Sheet>
   )
 }
