@@ -81,6 +81,18 @@ test('«Начать трекинг» находится внизу карточ
   expect(track.y).toBeGreaterThan(action.y + action.height)
 })
 
+test('после установки времени повторное открытие задачи сразу показывает поля времени', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Звонок', start: '09:00', minutes: 30 })
+
+  await card(page, 'Звонок').click()
+  const sheet = page.getByRole('dialog', { name: 'Звонок' })
+  await expect(sheet.getByRole('switch')).toBeChecked()
+  await expect(sheet.getByLabel('Начало', { exact: true })).toBeVisible()
+  await expect(sheet.getByLabel('Начало', { exact: true })).toHaveValue('09:00')
+  await expect(sheet.getByLabel('Минут', { exact: true })).toHaveValue('30')
+})
+
 test('у задачи со временем в карточке остаются кнопки «Выполнено» и «Не выполнена»', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })

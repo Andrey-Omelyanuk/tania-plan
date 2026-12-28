@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import {
   DayClock,
   TrackingEngine,
@@ -9,7 +9,7 @@ import {
   type Point,
   type TrackingSession,
 } from '../../domain'
-import { formatMinutes, pluralTasks } from '../format'
+import { formatMinutes, pluralTasks, taskAccentColor } from '../format'
 import { timeZone } from '../PlannerContext'
 import { TrackingButton, type TimelineActions } from './Timeline'
 import { useLongPressDrag } from './useLongPressDrag'
@@ -148,6 +148,7 @@ export function ClockView({
             <div
               key={task.id}
               className={`clock-row importance-${task.importance.toLowerCase()} ${state}`}
+              style={{ '--task-color': taskAccentColor(task) } as CSSProperties}
               role="button"
               tabIndex={0}
               aria-label={`${task.title}, ${formatMinuteOfDay(start)}`}
@@ -226,6 +227,7 @@ function ClockArcPath({
       ref={gesture.ref}
       d={arcPath(arc.startAngle, arc.endAngle, radius)}
       className={`clock__arc importance-${task.importance.toLowerCase()} ${state} ${dragging ? 'is-dragging' : ''}`}
+      style={{ '--task-color': taskAccentColor(task) } as CSSProperties}
       strokeWidth={width}
       role="button"
       tabIndex={0}

@@ -8,6 +8,7 @@ import {
   type TrackingSession,
 } from '../../domain'
 import { ProgressBar } from '../components'
+import { taskAccentColor } from '../format'
 import { Play, Stop } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { useLongPressDrag } from './useLongPressDrag'
@@ -238,7 +239,7 @@ function TimelineCard({
         dragMinutes !== null ? 'is-dragging' : '',
         compact ? 'is-compact' : '',
       ].join(' ')}
-      style={style}
+      style={{ ...style, '--task-color': taskAccentColor(task) } as CSSProperties}
       role="button"
       tabIndex={0}
       aria-label={`${task.title}, ${formatMinuteOfDay(item.startMinute)}`}

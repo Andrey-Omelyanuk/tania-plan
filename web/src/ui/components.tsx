@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
 import type { Importance, Task } from '../domain'
 import { useBackClose } from './backStack'
-import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth } from './format'
+import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth, taskAccentColor } from './format'
 import { Check, ChevronLeft, ChevronRight, Close, Plus, Trash } from './icons'
 
 export function DateNav({
@@ -120,8 +120,14 @@ export function ProgressBar({ percent, label }: { percent: number; label?: strin
   )
 }
 
-export function ImportanceDot({ importance }: { importance: Importance }) {
-  return <span className={`dot dot--${importance.toLowerCase()}`} aria-label={IMPORTANCE_LABEL[importance]} />
+export function ImportanceDot({ importance, color }: { importance: Importance; color?: string }) {
+  return (
+    <span
+      className={`dot dot--${importance.toLowerCase()}`}
+      style={color ? { background: color } : undefined}
+      aria-label={IMPORTANCE_LABEL[importance]}
+    />
+  )
 }
 
 export function TaskMarks({ task }: { task: Task }) {
@@ -186,6 +192,7 @@ export function TaskRow({
       ]
         .filter(Boolean)
         .join(' ')}
+      style={{ '--task-color': taskAccentColor(task) } as CSSProperties}
     >
       <button
         className="task-row__open"

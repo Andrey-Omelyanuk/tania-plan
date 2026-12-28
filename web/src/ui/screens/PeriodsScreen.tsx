@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type CSSProperties } from 'react'
 import {
   DAY_MOODS,
   DAY_MOOD_EMOJI,
@@ -32,6 +32,7 @@ import {
   shiftDate,
   weekday,
   weekdayShort,
+  taskAccentColor,
 } from '../format'
 
 const GENERAL_TITLE: Record<Horizon, string | null> = {
@@ -334,7 +335,11 @@ function DayTilesGrid({
                   transform="rotate(-90 24 24)"
                 />
               </svg>
-              <span className={`tile__icon importance-${task.importance.toLowerCase()}`} data-icon={icon.toLowerCase()}>
+              <span
+                className={`tile__icon importance-${task.importance.toLowerCase()}`}
+                style={{ '--task-color': taskAccentColor(task) } as CSSProperties}
+                data-icon={icon.toLowerCase()}
+              >
                 {icon === 'CHECK' && <Check size={20} />}
                 {icon === 'CROSS' && <Close size={20} />}
                 {icon === 'PLAY' && <Play size={16} />}

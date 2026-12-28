@@ -68,13 +68,18 @@ test('цвет значка показывает важность задачи',
   await addTask(page, { title: 'Важная', start: '09:00', minutes: 30, importance: 'Важная' })
   await addTask(page, { title: 'Обычная', start: '10:00', minutes: 30, importance: 'Обычная' })
   await addTask(page, { title: 'Неважная', start: '11:00', minutes: 30, importance: 'Неважная' })
+  await addTask(page, { title: 'ЗОЖ', start: '12:00', minutes: 30, importance: 'ЗОЖ' })
   await openDayTiles(page)
   const iconColor = (title: string) =>
     tile(page, title).locator('.tile__icon').evaluate((el) => getComputedStyle(el).backgroundColor)
 
   expect(await iconColor('Важная')).toBe(await cssColor(page, '--important'))
-  expect(await iconColor('Обычная')).toBe(await cssColor(page, '--normal'))
   expect(await iconColor('Неважная')).toBe(await cssColor(page, '--unimportant'))
+  expect(await iconColor('ЗОЖ')).toBe(await cssColor(page, '--health'))
+  const normal = await iconColor('Обычная')
+  expect(normal).not.toBe(await cssColor(page, '--important'))
+  expect(normal).not.toBe(await cssColor(page, '--unimportant'))
+  expect(normal).not.toBe(await cssColor(page, '--health'))
 })
 
 test('кольцо вокруг значка показывает процент выполнения', async ({ page }) => {

@@ -2,13 +2,14 @@ import type { LocalDate } from './dates'
 
 export const MINUTES_PER_DAY = 24 * 60
 
-export type Importance = 'IMPORTANT' | 'NORMAL' | 'UNIMPORTANT'
-export const IMPORTANCES: readonly Importance[] = ['IMPORTANT', 'NORMAL', 'UNIMPORTANT']
+export type Importance = 'IMPORTANT' | 'NORMAL' | 'UNIMPORTANT' | 'HEALTH'
+export const IMPORTANCES: readonly Importance[] = ['IMPORTANT', 'NORMAL', 'UNIMPORTANT', 'HEALTH']
 
 export const IMPORTANCE_COEFFICIENT: Record<Importance, number> = {
   IMPORTANT: 2,
   NORMAL: 1,
   UNIMPORTANT: 0.5,
+  HEALTH: 1,
 }
 
 export type Horizon = 'DAY' | 'WEEK' | 'MONTH' | 'YEAR'

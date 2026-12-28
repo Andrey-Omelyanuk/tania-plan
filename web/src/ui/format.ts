@@ -11,6 +11,7 @@ import {
   type PeriodType,
   type RepeatFrequency,
   type ScheduleRule,
+  type Task,
 } from '../domain'
 
 const MONTHS_GENITIVE = [
@@ -103,6 +104,34 @@ export const IMPORTANCE_LABEL: Record<Importance, string> = {
   IMPORTANT: 'Важная',
   NORMAL: 'Обычная',
   UNIMPORTANT: 'Неважная',
+  HEALTH: 'ЗОЖ',
+}
+
+export function taskAccentColor(task: Pick<Task, 'id' | 'importance'>): string {
+  switch (task.importance) {
+    case 'IMPORTANT':
+      return 'var(--important)'
+    case 'UNIMPORTANT':
+      return 'var(--unimportant)'
+    case 'HEALTH':
+      return 'var(--health)'
+    case 'NORMAL': {
+      const hash = hashString(task.id)
+      const hue = hash % 360
+      const saturation = 28 + ((hash >>> 9) % 10)
+      const lightness = 82 + ((hash >>> 17) % 6)
+      return `hsl(${hue} ${saturation}% ${lightness}%)`
+    }
+  }
+}
+
+function hashString(value: string): number {
+  let hash = 2166136261
+  for (let index = 0; index < value.length; index += 1) {
+    hash ^= value.charCodeAt(index)
+    hash = Math.imul(hash, 16777619)
+  }
+  return hash >>> 0
 }
 
 export const HORIZON_LABEL: Record<Horizon, string> = {
