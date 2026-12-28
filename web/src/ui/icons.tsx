@@ -65,6 +65,11 @@ export const DayIcon = (p: IconProps) => (
 export const PeriodsIcon = (p: IconProps) => <Svg {...p}><path d="M4 6h16M4 12h16M4 18h10" /></Svg>
 export const TemplatesIcon = Copy
 export const StatsIcon = (p: IconProps) => <Svg {...p}><path d="M5 20v-8M12 20V5M19 20v-5" /></Svg>
+export const ModeIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M12 20s-7-4.4-7-9.5A4.5 4.5 0 0 1 12 7a4.5 4.5 0 0 1 7 3.5C19 15.6 12 20 12 20z" />
+  </Svg>
+)
 export const SettingsIcon = (p: IconProps) => (
   <Svg {...p}>
     <path d="M4 7h9M17 7h3M4 17h3M11 17h9" />

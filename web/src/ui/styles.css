@@ -1,30 +1,30 @@
 /* Design tokens. Dark values are repeated for the explicit theme and for the system preference. */
 :root {
   color-scheme: light;
-  --bg: #f6f4fa;
-  --surface: #ffffff;
-  --surface-2: #eeebf5;
-  --surface-3: #e4e0ee;
-  --segment-active: #ffffff;
-  --text: #1d1a24;
-  --text-2: #6b6677;
-  --border: #e2deea;
-  --primary: #5b4fd6;
-  --primary-strong: #4a3fc0;
+  --bg: #f6f0ec;
+  --surface: #fffdfb;
+  --surface-2: #f1e8e3;
+  --surface-3: #e8dbd5;
+  --segment-active: #fffaf7;
+  --text: #2f2725;
+  --text-2: #7a6b66;
+  --border: #e6d8d2;
+  --primary: #a95f6e;
+  --primary-strong: #8f4c5b;
   --on-primary: #ffffff;
-  --primary-soft: #e8e5fc;
-  --success: #24946a;
-  --success-soft: #dcf2e8;
-  --warning: #c27712;
-  --warning-soft: #fbeeda;
-  --danger: #d23b4f;
-  --danger-soft: #fbe2e5;
-  --important: #e04a5c;
-  --normal: #5b7ef0;
-  --unimportant: #a39fae;
-  --now: #e04a5c;
-  --shadow: 0 1px 2px rgb(30 20 60 / 0.06), 0 4px 14px rgb(30 20 60 / 0.06);
-  --shadow-strong: 0 10px 40px rgb(30 20 60 / 0.22);
+  --primary-soft: #f3dfe3;
+  --success: #4c8a6b;
+  --success-soft: #e2efe7;
+  --warning: #b07d4f;
+  --warning-soft: #f7eadc;
+  --danger: #c15a65;
+  --danger-soft: #f9e2e4;
+  --important: #c95f6e;
+  --normal: #b08a72;
+  --unimportant: #a89b96;
+  --now: #c95f6d;
+  --shadow: 0 1px 2px rgb(72 46 40 / 0.07), 0 4px 14px rgb(72 46 40 / 0.06);
+  --shadow-strong: 0 10px 40px rgb(72 46 40 / 0.22);
   --radius: 16px;
   --radius-sm: 11px;
   --tabbar-height: 64px;
@@ -35,28 +35,28 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --bg: #121118;
-    --surface: #1c1a24;
-    --surface-2: #25222f;
-    --surface-3: #302c3c;
-    --segment-active: #3b3650;
-    --text: #edebf3;
-    --text-2: #a7a2b4;
-    --border: #322e3e;
-    --primary: #a29aff;
-    --primary-strong: #b9b3ff;
-    --on-primary: #16122e;
-    --primary-soft: #2d2852;
-    --success: #4cc797;
-    --success-soft: #173a2d;
-    --warning: #eaa647;
-    --warning-soft: #3d2e17;
-    --danger: #f06b7c;
-    --danger-soft: #42202a;
-    --important: #f06b7c;
-    --normal: #7d9bff;
-    --unimportant: #7c788a;
-    --now: #f06b7c;
+    --bg: #201a1b;
+    --surface: #2c2425;
+    --surface-2: #382e30;
+    --surface-3: #473a3d;
+    --segment-active: #554649;
+    --text: #f2e9e6;
+    --text-2: #c1aca7;
+    --border: #493b3d;
+    --primary: #d7a2ac;
+    --primary-strong: #e5b8c1;
+    --on-primary: #2e1d21;
+    --primary-soft: #443136;
+    --success: #78b999;
+    --success-soft: #243a30;
+    --warning: #e0ae77;
+    --warning-soft: #403122;
+    --danger: #e58d97;
+    --danger-soft: #492a30;
+    --important: #e58d97;
+    --normal: #d0a78f;
+    --unimportant: #a69793;
+    --now: #e58d97;
     --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
     --shadow-strong: 0 10px 40px rgb(0 0 0 / 0.6);
   }
@@ -64,28 +64,28 @@
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --bg: #121118;
-  --surface: #1c1a24;
-  --surface-2: #25222f;
-  --surface-3: #302c3c;
-  --segment-active: #3b3650;
-  --text: #edebf3;
-  --text-2: #a7a2b4;
-  --border: #322e3e;
-  --primary: #a29aff;
-  --primary-strong: #b9b3ff;
-  --on-primary: #16122e;
-  --primary-soft: #2d2852;
-  --success: #4cc797;
-  --success-soft: #173a2d;
-  --warning: #eaa647;
-  --warning-soft: #3d2e17;
-  --danger: #f06b7c;
-  --danger-soft: #42202a;
-  --important: #f06b7c;
-  --normal: #7d9bff;
-  --unimportant: #7c788a;
-  --now: #f06b7c;
+  --bg: #201a1b;
+  --surface: #2c2425;
+  --surface-2: #382e30;
+  --surface-3: #473a3d;
+  --segment-active: #554649;
+  --text: #f2e9e6;
+  --text-2: #c1aca7;
+  --border: #493b3d;
+  --primary: #d7a2ac;
+  --primary-strong: #e5b8c1;
+  --on-primary: #2e1d21;
+  --primary-soft: #443136;
+  --success: #78b999;
+  --success-soft: #243a30;
+  --warning: #e0ae77;
+  --warning-soft: #403122;
+  --danger: #e58d97;
+  --danger-soft: #492a30;
+  --important: #e58d97;
+  --normal: #d0a78f;
+  --unimportant: #a69793;
+  --now: #e58d97;
   --shadow: 0 1px 2px rgb(0 0 0 / 0.3);
   --shadow-strong: 0 10px 40px rgb(0 0 0 / 0.6);
 }
@@ -287,7 +287,7 @@ button:disabled {
   background: var(--surface);
   border-top: 1px solid var(--border);
   border-radius: 18px 18px 0 0;
-  box-shadow: 0 -8px 26px rgb(30 20 60 / 0.14);
+  box-shadow: 0 -8px 26px rgb(72 46 40 / 0.14);
 }
 
 .selection-bar__row {
@@ -1591,6 +1591,28 @@ button:disabled {
   text-overflow: ellipsis;
 }
 
+/* ---------- Mode tabs ---------- */
+
+.mode-tabs .segmented {
+  justify-content: space-between;
+  gap: 2px;
+  padding: 3px;
+}
+
+.mode-tabs .segmented__item {
+  flex: 0 0 auto;
+  padding: 7px 4px;
+  font-size: 12px;
+  overflow: visible;
+}
+
+@media (max-width: 340px) {
+  .mode-tabs .segmented__item {
+    font-size: 11px;
+    padding: 7px 2px;
+  }
+}
+
 /* ---------- Progress diary ---------- */
 
 .diary {
@@ -1785,7 +1807,7 @@ button:disabled {
   display: flex;
   align-items: flex-end;
   justify-content: center;
-  background: rgb(10 8 20 / 0.45);
+  background: rgb(32 20 20 / 0.45);
   animation: fade 0.15s ease-out;
 }
 

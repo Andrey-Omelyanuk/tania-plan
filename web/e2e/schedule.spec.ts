@@ -188,3 +188,25 @@ test('повторяющуюся задачу можно поставить на
   await openTab(page, 'День')
   await expect(card(page, 'Зарядка')).toContainText('07:30–07:50')
 })
+
+test('задача из еженедельного расписания видна в последующих неделях', async ({ page }) => {
+  await openApp(page)
+  await openSchedule(page)
+  await saveNewSchedule(page, async (dialog) => {
+    await dialog.getByLabel('Название').fill('Совещание')
+    await dialog.getByRole('radiogroup', { name: 'Повторение' }).getByRole('radio', { name: 'Еженедельно', exact: true }).click()
+  })
+
+  await openTab(page, 'Периоды')
+  const calendar = page.getByRole('group', { name: 'Календарь недели' })
+  await page.getByRole('button', { name: 'Вперёд' }).click()
+
+  const monday = calendar.getByRole('button', { name: /^16 ноября,/ })
+  await expect(monday).toHaveAccessibleName(/1 задача$/)
+  await monday.click()
+  await expect(page.getByRole('region', { name: '16 ноября, понедельник' })).toContainText('Совещание')
+
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await page.getByRole('button', { name: 'Вперёд' }).click()
+  await expect(calendar.getByRole('button', { name: /^16 ноября,/ })).toHaveAccessibleName(/1 задача$/)
+})

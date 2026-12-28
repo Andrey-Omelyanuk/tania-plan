@@ -169,7 +169,7 @@ describe('PlannerRepository', () => {
       dayOfMonth: null,
       anchorDate: date,
       enabled: true,
-      lastGeneratedDate: null,
+      generatedDates: [],
       createdAtMillis: 1,
     }
     repo.addSchedule(schedule)
@@ -177,6 +177,29 @@ describe('PlannerRepository', () => {
     expect(repo.generateSchedules(date)).toBe(1)
     expect(repo.generateSchedules(date)).toBe(0)
     expect(repo.data.tasks.map((t) => t.title)).toEqual(['Зарядка'])
-    expect(repo.data.schedules[0]!.lastGeneratedDate).toBe(date)
+    expect(repo.data.schedules[0]!.generatedDates).toEqual([date])
+  })
+
+  test('еженедельная задача создаётся для просматриваемой будущей недели', () => {
+    const repo = repository()
+    repo.addSchedule({
+      id: 'weekly',
+      title: 'Совещание',
+      importance: 'NORMAL',
+      startMinute: null,
+      durationMinutes: 0,
+      frequency: 'WEEKLY',
+      interval: 1,
+      weekdays: [1],
+      dayOfMonth: null,
+      anchorDate: date,
+      enabled: true,
+      generatedDates: [],
+      createdAtMillis: 1,
+    })
+
+    expect(repo.generateSchedulesForRange(localDate(2026, 11, 16), localDate(2026, 11, 22), date)).toBe(1)
+    expect(repo.generateSchedulesForRange(localDate(2026, 11, 16), localDate(2026, 11, 22), date)).toBe(0)
+    expect(repo.data.tasks.map((t) => t.dueDate)).toEqual(['2026-11-16'])
   })
 })

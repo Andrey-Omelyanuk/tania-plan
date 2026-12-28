@@ -117,6 +117,15 @@ function readSchedule(value: unknown): ScheduleRule | null {
   const anchorDate = parseLocalDate(str(value.anchorDate))
   if (anchorDate === null) return null
   const dayOfMonth = int(value.dayOfMonth)
+  const generatedDates = list(value.generatedDates).flatMap((item) => {
+    const parsed = parseLocalDate(str(item))
+    return parsed ? [parsed] : []
+  })
+  if (generatedDates.length === 0) {
+    // Files from before per-date tracking stored only the last generated day.
+    const legacy = parseLocalDate(str(value.lastGeneratedDate))
+    if (legacy !== null) generatedDates.push(legacy)
+  }
   return {
     id: value.id,
     title: value.title,
@@ -129,7 +138,7 @@ function readSchedule(value: unknown): ScheduleRule | null {
     dayOfMonth: dayOfMonth !== null && dayOfMonth >= 1 && dayOfMonth <= 31 ? dayOfMonth : null,
     anchorDate,
     enabled: value.enabled === true,
-    lastGeneratedDate: parseLocalDate(str(value.lastGeneratedDate)),
+    generatedDates,
     createdAtMillis: int(value.createdAtMillis) ?? 0,
   }
 }

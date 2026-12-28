@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { addTask, card, openApp, openTab } from './helpers'
+import { addTask, card, openApp, openMode, openTab } from './helpers'
 
 test('быстро добавленная задача остаётся после перезагрузки страницы', async ({ page }) => {
   await openApp(page)
@@ -44,7 +44,7 @@ test('трекинг из карточки начисляет баллы, кот
   await expect(card(page, 'Отчёт')).toContainText('25 мин')
   await card(page, 'Отчёт').getByRole('button', { name: 'Остановить трекинг' }).click()
 
-  await openTab(page, 'Статистика')
+  await openMode(page, 'Статистика')
   // 25 minutes × importance 2.
   await expect(page.getByTestId('stats')).toContainText('Баллы50')
   await expect(page.getByTestId('stats')).toContainText('Факт25 мин')
@@ -64,7 +64,7 @@ test('выполнение без трекинга спрашивает врем
   const sheet = page.getByRole('dialog', { name: 'Звонок' })
   await expect(sheet.getByText('выполнена', { exact: true })).toBeVisible()
   await sheet.getByRole('button', { name: 'Закрыть' }).click()
-  await openTab(page, 'Статистика')
+  await openMode(page, 'Статистика')
   await expect(page.getByTestId('stats')).toContainText('Баллы40')
 })
 

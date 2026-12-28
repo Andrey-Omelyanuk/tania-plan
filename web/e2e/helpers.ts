@@ -76,6 +76,14 @@ export async function openTab(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name }).click()
 }
 
+export async function openMode(
+  page: Page,
+  section: 'Дневник прогресса' | 'Тренинг' | 'Семейное' | 'Статистика' = 'Дневник прогресса',
+) {
+  await openTab(page, 'Режим')
+  await page.getByRole('radiogroup', { name: 'Раздел режима' }).getByRole('radio', { name: section, exact: true }).click()
+}
+
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 }

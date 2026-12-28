@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import { dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
+import { Periods, dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
 import { InvalidDataError } from '../data/serialization'
 import { newId } from '../data/ids'
 import { Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
-import { DayIcon, PeriodsIcon, SettingsIcon, StatsIcon, TemplatesIcon } from './icons'
+import { DayIcon, ModeIcon, PeriodsIcon, SettingsIcon, TemplatesIcon } from './icons'
 import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
 import { DayScreen } from './screens/DayScreen'
 import { PeriodsScreen } from './screens/PeriodsScreen'
@@ -20,7 +20,7 @@ const TABS: ReadonlyArray<readonly [Tab, string, ComponentType<{ size?: number }
   ['DAY', 'День', DayIcon],
   ['PERIODS', 'Периоды', PeriodsIcon],
   ['TEMPLATES', 'Шаблоны', TemplatesIcon],
-  ['STATS', 'Статистика', StatsIcon],
+  ['STATS', 'Режим', ModeIcon],
   ['SETTINGS', 'Настройки', SettingsIcon],
 ]
 
@@ -55,6 +55,16 @@ export function App() {
     repository.rollOverTo(today)
     repository.generateSchedules(today)
   }, [repository, today])
+
+  // Recurring tasks also appear when browsing future days and periods.
+  useEffect(() => {
+    if (tab === 'DAY') {
+      repository.generateSchedulesForRange(date, date, today)
+    } else if (tab === 'PERIODS') {
+      const range = Periods.range(periodHorizon, date)
+      repository.generateSchedulesForRange(range.start, range.endInclusive, today)
+    }
+  }, [repository, tab, date, periodHorizon, today])
 
   useTheme(data.settings.themeMode)
 

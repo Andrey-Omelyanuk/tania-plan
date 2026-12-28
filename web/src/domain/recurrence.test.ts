@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { RecurrenceEngine, localDate, minuteOfDay, type ScheduleRule } from './index'
+import { RecurrenceEngine, localDate, minuteOfDay, type LocalDate, type ScheduleRule } from './index'
 
 const anchor = localDate(2026, 11, 9) // Monday
 
@@ -16,15 +16,21 @@ function rule(overrides: Partial<ScheduleRule> = {}): ScheduleRule {
     dayOfMonth: null,
     anchorDate: anchor,
     enabled: true,
-    lastGeneratedDate: null,
+    generatedDates: [],
     createdAtMillis: 1,
     ...overrides,
   }
 }
 
-function generate(schedules: ScheduleRule[], today = anchor) {
+function generate(schedules: ScheduleRule[], from: LocalDate = anchor, to: LocalDate = anchor) {
   let id = 0
-  return RecurrenceEngine.generate({ schedules, today, idFactory: () => `t-${++id}`, nowMillis: 1000 })
+  return RecurrenceEngine.generate({
+    schedules,
+    from,
+    to,
+    idFactory: () => `t-${++id}`,
+    nowMillis: 1000,
+  })
 }
 
 describe('RecurrenceEngine', () => {
@@ -55,6 +61,15 @@ describe('RecurrenceEngine', () => {
     expect(RecurrenceEngine.occursOn(weekly, localDate(2026, 11, 11))).toBe(true)
   })
 
+  test('еженедельное расписание создаёт задачи в последующих неделях', () => {
+    const weekly = rule({ frequency: 'WEEKLY', weekdays: [1] })
+    const result = generate([weekly], localDate(2026, 11, 16), localDate(2026, 11, 30))
+
+    expect(result.tasks.map((task) => task.dueDate)).toEqual(['2026-11-16', '2026-11-23', '2026-11-30'])
+    expect(result.schedules[0]!.generatedDates).toEqual(['2026-11-16', '2026-11-23', '2026-11-30'])
+    expect(generate(result.schedules, localDate(2026, 11, 16), localDate(2026, 11, 30)).tasks).toEqual([])
+  })
+
   test('ежемесячное расписание срабатывает в выбранный день месяца', () => {
     const monthly = rule({ frequency: 'MONTHLY', dayOfMonth: 7 })
     expect(RecurrenceEngine.occursOn(monthly, localDate(2026, 12, 7))).toBe(true)
@@ -76,7 +91,7 @@ describe('RecurrenceEngine', () => {
       scheduledDate: null,
       durationMinutes: 0,
     })
-    expect(first.schedules[0]!.lastGeneratedDate).toBe(anchor)
+    expect(first.schedules[0]!.generatedDates).toEqual([anchor])
 
     const second = generate(first.schedules)
     expect(second.tasks).toEqual([])

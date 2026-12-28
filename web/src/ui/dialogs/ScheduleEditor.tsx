@@ -86,7 +86,7 @@ export function ScheduleEditor({
       dayOfMonth: day,
       anchorDate: rule?.anchorDate ?? today,
       enabled: rule?.enabled ?? true,
-      lastGeneratedDate: rule?.lastGeneratedDate ?? null,
+      generatedDates: rule?.generatedDates ?? [],
       createdAtMillis: rule?.createdAtMillis ?? Date.now(),
     })
   }

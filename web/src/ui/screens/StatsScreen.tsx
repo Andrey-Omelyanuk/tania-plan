@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { StatisticsEngine, type LocalDate, type PeriodType } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, ProgressBar, Segmented, StatCard } from '../components'
+import { DateNav, EmptyState, ProgressBar, Segmented, StatCard } from '../components'
 import { PERIOD_LABEL, formatMinutes, formatPoints, periodLabel, shiftDate } from '../format'
 import { ProgressDiary, type DiaryFields } from './ProgressDiary'
 
 const PERIODS: PeriodType[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
-type StatsSection = 'STATS' | 'DIARY'
+type ModeSection = 'DIARY' | 'TRAINING' | 'FAMILY' | 'STATS'
 
 export function StatsScreen({
   date,
@@ -25,7 +25,7 @@ export function StatsScreen({
   onDateChange: (date: LocalDate) => void
   onDiaryEntryChange: (date: LocalDate, entry: DiaryFields) => void
 }) {
-  const [section, setSection] = useState<StatsSection>('STATS')
+  const [section, setSection] = useState<ModeSection>('DIARY')
   const stats = useMemo(
     () => StatisticsEngine.forPeriod({ tasks: data.tasks, entries: data.entries, period, anchor: date }),
     [data.tasks, data.entries, period, date],
@@ -35,15 +35,19 @@ export function StatsScreen({
   return (
     <div className="screen">
       <header className="screen__header">
-        <Segmented
-          label="Раздел статистики"
-          options={[
-            ['STATS', 'Статистика'],
-            ['DIARY', 'Дневник прогресса'],
-          ]}
-          value={section}
-          onChange={setSection}
-        />
+        <div className="mode-tabs">
+          <Segmented
+            label="Раздел режима"
+            options={[
+              ['DIARY', 'Дневник прогресса'],
+              ['TRAINING', 'Тренинг'],
+              ['FAMILY', 'Семейное'],
+              ['STATS', 'Статистика'],
+            ]}
+            value={section}
+            onChange={setSection}
+          />
+        </div>
         {section === 'STATS' && (
           <>
             <Segmented
@@ -61,7 +65,16 @@ export function StatsScreen({
         )}
       </header>
 
-      {section === 'STATS' ? (
+      {section === 'DIARY' && (
+        <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />
+      )}
+      {section === 'TRAINING' && (
+        <EmptyState title="Тренинг" text="Здесь появится дневник тренировок." />
+      )}
+      {section === 'FAMILY' && (
+        <EmptyState title="Семейное" text="Здесь появится семейный раздел." />
+      )}
+      {section === 'STATS' && (
         <>
           <div className="stats" data-testid="stats">
             <StatCard title="Баллы" value={formatPoints(stats.points)} accent />
@@ -77,8 +90,6 @@ export function StatsScreen({
             </div>
           </section>
         </>
-      ) : (
-        <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />
       )}
     </div>
   )

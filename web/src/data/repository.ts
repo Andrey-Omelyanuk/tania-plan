@@ -221,11 +221,14 @@ export class PlannerRepository {
     })
   }
 
-  /** Creates today's recurring copies once per rule; returns how many tasks were added. */
-  generateSchedules(today: LocalDate): number {
+  /** Creates missing recurring copies for viewed dates; returns how many tasks were added. */
+  generateSchedulesForRange(from: LocalDate, to: LocalDate, today: LocalDate = this.today()): number {
+    const start = from < today ? today : from
+    if (start > to) return 0
     const result = RecurrenceEngine.generate({
       schedules: this.current.schedules,
-      today,
+      from: start,
+      to,
       idFactory: this.idFactory,
       nowMillis: this.clock(),
     })
@@ -236,6 +239,10 @@ export class PlannerRepository {
       schedules: result.schedules,
     })
     return result.tasks.length
+  }
+
+  generateSchedules(today: LocalDate): number {
+    return this.generateSchedulesForRange(today, today, today)
   }
 
   setDiaryEntry(

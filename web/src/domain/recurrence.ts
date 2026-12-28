@@ -19,8 +19,8 @@ export interface ScheduleRule {
   readonly dayOfMonth: number | null
   readonly anchorDate: LocalDate
   readonly enabled: boolean
-  /** The last date a copy was generated for, so reopening the app does not duplicate it. */
-  readonly lastGeneratedDate: LocalDate | null
+  /** Dates whose copies were already created, so looking at the same period does not duplicate them. */
+  readonly generatedDates: LocalDate[]
   readonly createdAtMillis: number
 }
 
@@ -49,37 +49,50 @@ export const RecurrenceEngine = {
     }
   },
 
-  /** Creates today's copies for enabled rules that match today and have not run today yet. */
+  /** Creates copies for matching dates in [from, to] that do not have one yet. */
   generate(args: {
     schedules: readonly ScheduleRule[]
-    today: LocalDate
+    from: LocalDate
+    to: LocalDate
     idFactory: () => string
     nowMillis: number
   }): { schedules: ScheduleRule[]; tasks: Task[] } {
-    const { schedules, today, idFactory, nowMillis } = args
+    const { schedules, from, to, idFactory, nowMillis } = args
+    if (from > to) return { schedules: [...schedules], tasks: [] }
     const tasks: Task[] = []
     let changed = false
 
-    const updated = schedules.map((rule, index) => {
-      if (!rule.enabled || rule.lastGeneratedDate === today || !RecurrenceEngine.occursOn(rule, today)) {
-        return rule
+    const updated = schedules.map((rule) => {
+      if (!rule.enabled) return rule
+      const generated = new Set(rule.generatedDates)
+      let ruleChanged = false
+      const start = from > rule.anchorDate ? from : rule.anchorDate
+      let date = start
+      let guard = 0
+      while (date <= to && guard < 3_660) {
+        if (RecurrenceEngine.occursOn(rule, date) && !generated.has(date)) {
+          generated.add(date)
+          const timed = rule.startMinute !== null && rule.durationMinutes > 0
+          tasks.push(
+            makeTask({
+              id: idFactory(),
+              title: rule.title,
+              importance: rule.importance,
+              horizon: 'DAY',
+              dueDate: date,
+              scheduledDate: timed ? date : null,
+              startMinute: timed ? rule.startMinute : null,
+              durationMinutes: timed ? rule.durationMinutes : 0,
+              createdAtMillis: nowMillis + tasks.length,
+            }),
+          )
+          ruleChanged = true
+          changed = true
+        }
+        date = plusDays(date, 1)
+        guard += 1
       }
-      const timed = rule.startMinute !== null && rule.durationMinutes > 0
-      tasks.push(
-        makeTask({
-          id: idFactory(),
-          title: rule.title,
-          importance: rule.importance,
-          horizon: 'DAY',
-          dueDate: today,
-          scheduledDate: timed ? today : null,
-          startMinute: timed ? rule.startMinute : null,
-          durationMinutes: timed ? rule.durationMinutes : 0,
-          createdAtMillis: nowMillis + index,
-        }),
-      )
-      changed = true
-      return { ...rule, lastGeneratedDate: today }
+      return ruleChanged ? { ...rule, generatedDates: [...generated].sort() } : rule
     })
 
     return { schedules: changed ? updated : [...schedules], tasks }

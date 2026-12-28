@@ -49,7 +49,7 @@ function sampleData(now: number): PlannerData {
         dayOfMonth: null,
         anchorDate: date,
         enabled: true,
-        lastGeneratedDate: null,
+        generatedDates: [],
         createdAtMillis: 1,
       },
     ],

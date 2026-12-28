@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openTab } from './helpers'
+import { openApp, openMode, openTab } from './helpers'
 
 async function openDiary(page: Page) {
-  await openTab(page, 'Статистика')
-  await page.getByRole('radiogroup', { name: 'Раздел статистики' }).getByRole('radio', { name: 'Дневник прогресса', exact: true }).click()
+  await openMode(page, 'Дневник прогресса')
 }
 
 const table = (page: Page) => page.getByRole('table', { name: 'Дневник прогресса' })
@@ -17,8 +16,8 @@ async function enterDay(page: Page, date: string, label: string, expenditure: st
 
 test('в статистике есть вкладка «Дневник прогресса»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Статистика')
-  const sections = page.getByRole('radiogroup', { name: 'Раздел статистики' })
+  await openTab(page, 'Режим')
+  const sections = page.getByRole('radiogroup', { name: 'Раздел режима' })
   await expect(sections.getByRole('radio', { name: 'Статистика', exact: true })).toBeVisible()
   await sections.getByRole('radio', { name: 'Дневник прогресса', exact: true }).click()
 
