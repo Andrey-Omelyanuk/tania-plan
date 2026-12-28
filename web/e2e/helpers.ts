@@ -53,6 +53,7 @@ export async function editTask(page: Page, sheet: Locator, edits: TaskEdits) {
   if (edits.start) await sheet.getByLabel('Начало').fill(edits.start)
   if (edits.minutes !== undefined) await sheet.getByLabel('Минут').fill(String(edits.minutes))
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(sheet).toBeHidden()
   await expect(page.getByRole('status')).toHaveText('Задача сохранена')
 }
 
@@ -64,8 +65,6 @@ export async function addTask(
   if (!start && minutes === undefined && !importance) return
   const sheet = await openUnscheduledTask(page, title)
   await editTask(page, sheet, { importance, start, minutes })
-  await sheet.getByRole('button', { name: 'Закрыть' }).click()
-  await expect(sheet).toBeHidden()
 }
 
 export function card(page: Page, title: string) {

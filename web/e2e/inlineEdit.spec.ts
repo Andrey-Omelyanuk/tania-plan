@@ -34,8 +34,7 @@ test('изменение полей задачи сохраняется кноп
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
 
   await expect(page.getByRole('status')).toHaveText('Задача сохранена')
-  await expect(page.getByRole('dialog', { name: 'Отчёт' })).toBeVisible()
-  await page.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await openTab(page, 'Периоды')
   await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
   const row = page.getByRole('region', { name: 'Задачи недели' }).locator('.task-row')
@@ -45,14 +44,15 @@ test('изменение полей задачи сохраняется кноп
   await expect(row).toHaveClass(/importance-important/)
 })
 
-test('после сохранения задача остаётся открытой', async ({ page }) => {
+test('после сохранения карточка задачи закрывается', async ({ page }) => {
   await openApp(page)
   await quickAdd(page, 'Позвонить')
   await openUnscheduledTask(page, 'Позвонить')
   const sheet = page.getByRole('dialog')
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
 
-  await expect(page.getByRole('dialog', { name: 'Позвонить' })).toBeVisible()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toContainText('Позвонить')
 })
 
 test('изменение названия обновляет заголовок карточки', async ({ page }) => {
@@ -63,8 +63,10 @@ test('изменение названия обновляет заголовок 
   await sheet.getByLabel('Название').fill('Написать письмо')
   await sheet.getByRole('button', { name: 'Сохранить' }).click()
 
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toContainText('Написать письмо')
+  await page.getByRole('region', { name: 'Задачи дня без времени' }).getByRole('button', { name: /^Написать письмо/ }).click()
   await expect(page.getByRole('dialog', { name: 'Написать письмо' })).toBeVisible()
-  await expect(page.getByRole('dialog', { name: 'Позвонить' })).toHaveCount(0)
 })
 
 test('«Начать трекинг» находится внизу карточки', async ({ page }) => {

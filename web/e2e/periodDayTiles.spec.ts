@@ -114,7 +114,7 @@ test('перенесённая задача отмечена на плитке',
   await quickAdd(page, 'Разобрать документы')
   const sheet = await openUnscheduledTask(page, 'Разобрать документы')
   await editTask(page, sheet, { due: '2026-11-08', scheduledDate: '2026-11-08', start: '10:00', minutes: 45 })
-  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(sheet).toBeHidden()
   await addTask(page, { title: 'Зарядка', start: '09:00', minutes: 20 })
 
   await page.reload() // yesterday's unfinished task rolls over on start

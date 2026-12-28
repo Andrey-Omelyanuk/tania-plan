@@ -9,6 +9,7 @@ import {
   type TaskTemplate,
   type TimeEntry,
   type TrackingSession,
+  type TrainingWorkout,
 } from '../domain'
 
 export interface PlannerData {
@@ -19,6 +20,7 @@ export interface PlannerData {
   readonly schedules: ScheduleRule[]
   readonly diaryEntries: DiaryEntry[]
   readonly dayMoods: DayMoodEntry[]
+  readonly workouts: TrainingWorkout[]
   readonly settings: PlannerSettings
   readonly dayOverrides: DayOverride[]
 }
@@ -31,6 +33,7 @@ export const EMPTY_DATA: PlannerData = {
   schedules: [],
   diaryEntries: [],
   dayMoods: [],
+  workouts: [],
   settings: DEFAULT_SETTINGS,
   dayOverrides: [],
 }

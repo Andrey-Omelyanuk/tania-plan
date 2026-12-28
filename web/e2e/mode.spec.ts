@@ -31,7 +31,7 @@ test('раздел «Тренинг» открывается', async ({ page }) 
   await openTab(page, 'Режим')
   await page.getByRole('radio', { name: 'Тренинг', exact: true }).click()
 
-  await expect(page.locator('.empty__title')).toHaveText('Тренинг')
+  await expect(page.getByText('Тренировок пока нет')).toBeVisible()
 })
 
 test('раздел «Семейное» открывается', async ({ page }) => {

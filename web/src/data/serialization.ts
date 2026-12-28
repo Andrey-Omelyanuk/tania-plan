@@ -27,6 +27,8 @@ import {
   type TimeEntry,
   type TimeSource,
   type TrackingSession,
+  type TrainingExercise,
+  type TrainingWorkout,
 } from '../domain'
 import type { PlannerData } from './plannerData'
 
@@ -54,6 +56,7 @@ export function deserialize(text: string): PlannerData {
     schedules: list(raw.schedules).flatMap((s) => optional(readSchedule(s))),
     diaryEntries: list(raw.diaryEntries).flatMap((e) => optional(readDiaryEntry(e))),
     dayMoods: list(raw.dayMoods).flatMap((m) => optional(readDayMood(m))),
+    workouts: list(raw.workouts).flatMap((w) => optional(readWorkout(w))),
     settings: readSettings(raw.settings),
     dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
   }
@@ -164,6 +167,31 @@ function readDayMood(value: unknown): DayMoodEntry | null {
   const date = parseLocalDate(str(value.date))
   if (date === null) return null
   return { date, mood: oneOf<DayMood>(value.mood, DAY_MOODS, 'LOVE') }
+}
+
+function readWorkout(value: unknown): TrainingWorkout | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const day = int(value.dayOfWeek)
+  return {
+    id: value.id,
+    title: typeof value.title === 'string' ? value.title : 'Тренировка',
+    dayOfWeek: day !== null && day >= 1 && day <= 7 ? day : 1,
+    exercises: list(value.exercises).flatMap((item) => optional(readExercise(item))),
+  }
+}
+
+function readExercise(value: unknown): TrainingExercise | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const sets = int(value.sets)
+  const strings = (raw: unknown) => list(raw).map((item) => (typeof item === 'string' ? item : ''))
+  return {
+    id: value.id,
+    name: typeof value.name === 'string' ? value.name : '',
+    sets: sets !== null && sets >= 0 ? sets : 0,
+    reference: typeof value.reference === 'string' ? value.reference : '',
+    weights: strings(value.weights),
+    reps: strings(value.reps),
+  }
 }
 
 function readSettings(value: unknown): PlannerSettings {

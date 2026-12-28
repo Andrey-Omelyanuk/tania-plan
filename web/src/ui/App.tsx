@@ -226,6 +226,8 @@ export function App() {
             onPeriodChange={setStatsPeriod}
             onDateChange={setDate}
             onDiaryEntryChange={(entryDate, entry) => repository.setDiaryEntry(entryDate, entry)}
+            onSaveWorkout={(workout) => repository.saveWorkout(workout)}
+            onDeleteWorkout={(workoutId) => repository.deleteWorkout(workoutId)}
           />
         )}
         {tab === 'SETTINGS' && (
@@ -295,6 +297,7 @@ export function App() {
           }}
           onSave={(task) => {
             repository.updateTask(task)
+            setDetailTaskId(null)
             notify('Задача сохранена')
           }}
           onSaveTemplate={() => setTemplateTaskId(detailTask.id)}

@@ -18,6 +18,7 @@ import {
   type Task,
   type TimeEntry,
   type TimeZone,
+  type TrainingWorkout,
 } from '../domain'
 import { newId } from './ids'
 import { EMPTY_DATA, type PlannerData } from './plannerData'
@@ -261,6 +262,21 @@ export class PlannerRepository {
     const others = this.current.dayMoods.filter((item) => item.date !== date)
     const dayMoods = mood === null ? others : [...others, { date, mood }].sort((a, b) => a.date.localeCompare(b.date))
     this.persist({ ...this.current, dayMoods })
+  }
+
+  saveWorkout(workout: TrainingWorkout): void {
+    const exists = this.current.workouts.some((item) => item.id === workout.id)
+    const workouts = exists
+      ? this.current.workouts.map((item) => (item.id === workout.id ? workout : item))
+      : [...this.current.workouts, workout]
+    this.persist({ ...this.current, workouts })
+  }
+
+  deleteWorkout(workoutId: string): void {
+    this.persist({
+      ...this.current,
+      workouts: this.current.workouts.filter((item) => item.id !== workoutId),
+    })
   }
 
   applyTemplate(templateId: string, date: LocalDate): void {

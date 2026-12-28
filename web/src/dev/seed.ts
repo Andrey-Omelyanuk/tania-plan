@@ -204,6 +204,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
     schedules: [],
     diaryEntries: [],
     dayMoods: [],
+    workouts: [],
     settings: DEFAULT_SETTINGS,
     dayOverrides: todayOverride(tasks, today),
   }

@@ -4,6 +4,7 @@ import type { PlannerData } from '../../data/plannerData'
 import { DateNav, EmptyState, ProgressBar, Segmented, StatCard } from '../components'
 import { PERIOD_LABEL, formatMinutes, formatPoints, periodLabel, shiftDate } from '../format'
 import { ProgressDiary, type DiaryFields } from './ProgressDiary'
+import { TrainingScreen } from './TrainingScreen'
 
 const PERIODS: PeriodType[] = ['DAY', 'WEEK', 'MONTH', 'YEAR']
 type ModeSection = 'DIARY' | 'TRAINING' | 'FAMILY' | 'STATS'
@@ -16,6 +17,8 @@ export function StatsScreen({
   onPeriodChange,
   onDateChange,
   onDiaryEntryChange,
+  onSaveWorkout,
+  onDeleteWorkout,
 }: {
   date: LocalDate
   today: LocalDate
@@ -24,6 +27,8 @@ export function StatsScreen({
   onPeriodChange: (period: PeriodType) => void
   onDateChange: (date: LocalDate) => void
   onDiaryEntryChange: (date: LocalDate, entry: DiaryFields) => void
+  onSaveWorkout: (workout: PlannerData['workouts'][number]) => void
+  onDeleteWorkout: (workoutId: string) => void
 }) {
   const [section, setSection] = useState<ModeSection>('DIARY')
   const stats = useMemo(
@@ -69,7 +74,7 @@ export function StatsScreen({
         <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />
       )}
       {section === 'TRAINING' && (
-        <EmptyState title="Тренинг" text="Здесь появится дневник тренировок." />
+        <TrainingScreen workouts={data.workouts} onSaveWorkout={onSaveWorkout} onDeleteWorkout={onDeleteWorkout} />
       )}
       {section === 'FAMILY' && (
         <EmptyState title="Семейное" text="Здесь появится семейный раздел." />

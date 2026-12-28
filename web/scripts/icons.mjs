@@ -14,7 +14,7 @@ async function render(file, size, { maskable = false } = {}) {
   const inner = maskable ? Math.round(size * 0.78) : size
   await page.setContent(
     `<body style="margin:0;width:${size}px;height:${size}px;display:grid;place-items:center;` +
-      `background:${maskable ? '#a95f6e' : 'transparent'}">` +
+      `background:${maskable ? '#d99aa8' : 'transparent'}">` +
       `<img src="${dataUrl}" width="${inner}" height="${inner}"></body>`,
   )
   await page.screenshot({ path: new URL(`../public/${file}`, import.meta.url).pathname, omitBackground: !maskable })

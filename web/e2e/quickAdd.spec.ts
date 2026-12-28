@@ -112,9 +112,7 @@ test('время и длительность задаются в уже доба
   const sheet = await openUnscheduledTask(page, 'Зарядка')
   await editTask(page, sheet, { start: '09:00', minutes: 20 })
 
-  await expect(sheet.getByLabel('Начало')).toHaveValue('09:00')
-  await expect(sheet.getByLabel('Минут')).toHaveValue('20')
-  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(sheet).toBeHidden()
   await expect(card(page, 'Зарядка')).toContainText('09:00–09:20')
 })
 

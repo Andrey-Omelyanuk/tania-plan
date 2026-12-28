@@ -145,6 +145,24 @@ describe('PlannerRepository', () => {
     expect(repo.data.diaryEntries).toEqual([])
   })
 
+  test('тренировка сохраняется и удаляется', () => {
+    const repo = repository()
+    const workout = {
+      id: 'w',
+      title: 'Тренировка 1',
+      dayOfWeek: 3,
+      exercises: [{ id: 'e', name: 'Присед', sets: 4, reference: 'Спина ровно', weights: ['20'], reps: ['8'] }],
+    }
+    repo.saveWorkout(workout)
+    expect(repo.data.workouts).toEqual([workout])
+
+    repo.saveWorkout({ ...workout, title: 'Ноги' })
+    expect(repo.data.workouts.map((item) => item.title)).toEqual(['Ноги'])
+
+    repo.deleteWorkout('w')
+    expect(repo.data.workouts).toEqual([])
+  })
+
   test('настроение дня сохраняется и снимается', () => {
     const repo = repository()
     repo.setDayMood(date, 'JOY')

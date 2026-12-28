@@ -55,6 +55,16 @@ function sampleData(now: number): PlannerData {
     ],
     diaryEntries: [{ date, expenditure: 500, intake: 2000, comment: 'Хороший день' }],
     dayMoods: [{ date, mood: 'JOY' }],
+    workouts: [
+      {
+        id: 'w',
+        title: 'Тренировка 1',
+        dayOfWeek: 1,
+        exercises: [
+          { id: 'e', name: 'Присед', sets: 3, reference: 'Спина ровно', weights: ['20', '25', ''], reps: ['8', '6', ''] },
+        ],
+      },
+    ],
     settings: {
       wakeMinute: minuteOfDay(6, 0),
       sleepMinute: minuteOfDay(22, 0),
@@ -83,6 +93,7 @@ describe('PlannerStore', () => {
     expect(reloaded.schedules).toEqual(data.schedules)
     expect(reloaded.diaryEntries).toEqual(data.diaryEntries)
     expect(reloaded.dayMoods).toEqual(data.dayMoods)
+    expect(reloaded.workouts).toEqual(data.workouts)
     expect(reloaded.settings).toEqual(data.settings)
 
     const active = reloaded.sessions[0]!

@@ -28,7 +28,6 @@ async function addTask(
     start: task.slot?.start,
     minutes: task.slot ? 60 : undefined,
   })
-  await sheet.getByRole('button', { name: 'Закрыть' }).click()
   await expect(sheet).toBeHidden()
 }
 
