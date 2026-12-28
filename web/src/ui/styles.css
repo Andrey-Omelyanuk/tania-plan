@@ -1646,8 +1646,10 @@ button:disabled {
   width: 100%;
 }
 
-.training__start {
+.training__start,
+.training__add-exercise {
   width: 100%;
+  flex-shrink: 0;
 }
 
 .training-focus {

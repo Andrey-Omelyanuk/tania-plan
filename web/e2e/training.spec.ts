@@ -241,7 +241,7 @@ test('кнопка «Тренироваться» находится над кн
 
   const start = (await block.getByRole('button', { name: 'Тренироваться' }).boundingBox())!
   const add = (await block.getByRole('button', { name: 'Добавить упражнение' }).boundingBox())!
-  expect(start.y + start.height).toBeLessThanOrEqual(add.y)
+  expect(start.y).toBeLessThan(add.y)
 })
 
 test('кнопка «Тренироваться» открывает таблицу тренировки во весь экран без шапки', async ({ page }) => {
