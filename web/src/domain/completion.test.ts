@@ -80,6 +80,25 @@ describe('CompletionTest', () => {
     expect(PointsEngine.pointsFor(manual, task)).toBe(PointsEngine.pointsFor(tracked, task))
   })
 
+  test('выполнение основной задачи отмечает все подзадачи выполненными', () => {
+    const parent = scheduleTask(makeTask({ id: 'p', title: 'Утро' }), date, minuteOfDay(9, 0), 60)
+    const child = makeTask({ id: 'c', parentId: 'p', title: 'Душ' })
+    const grandchild = makeTask({ id: 'g', parentId: 'c', title: 'Полотенце' })
+
+    const outcome = CompletionEngine.complete({
+      taskId: 'p',
+      tasks: [parent, child, grandchild],
+      entries: [],
+      manualMinutes: 20,
+      today: date,
+      entryId: 'manual',
+    })
+    const completed = expectCompleted(outcome)
+
+    expect(completed.tasks.every((task) => task.completed)).toBe(true)
+    expect(completed.tasks.every((task) => !task.notDone)).toBe(true)
+  })
+
   test('задача с трекингом отмечается выполненной без запроса времени', () => {
     const task = scheduleTask(makeTask({ id: 't', title: 'Задача' }), date, minuteOfDay(9, 0), 60)
     const tracked: TimeEntry = { id: 'tracked', taskId: 't', minutes: 10, date, source: 'TRACKING' }

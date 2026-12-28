@@ -187,10 +187,11 @@ export class PlannerRepository {
   }
 
   setTaskCompleted(taskId: string, completed: boolean): void {
+    const ids = new Set([taskId, ...new TaskTree(this.current.tasks).descendants(taskId).map((task) => task.id)])
     this.persist({
       ...this.current,
       tasks: this.current.tasks.map((task) =>
-        task.id === taskId ? { ...task, completed, notDone: false } : task,
+        ids.has(task.id) ? { ...task, completed, notDone: false } : task,
       ),
     })
   }

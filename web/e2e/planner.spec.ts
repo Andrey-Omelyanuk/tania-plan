@@ -81,6 +81,31 @@ test('окно времени после «Выполнено» не вызыв�
   await expect(page.getByRole('status')).toHaveText('Задача выполнена')
 })
 
+test('у задачи с подзадачами есть кнопка «Выполнено» и она выполняет все подзадачи', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Утро', start: '07:00', minutes: 60 })
+  await card(page, 'Утро').click()
+  const sheet = page.getByRole('dialog', { name: 'Утро' })
+  await sheet.getByRole('button', { name: 'Подзадача' }).click()
+  const input = sheet.getByLabel('Новая подзадача')
+  await input.fill('Душ')
+  await input.press('Enter')
+  await expect(sheet.getByRole('button', { name: 'Выполнено', exact: true })).toBeVisible()
+
+  await sheet.getByRole('button', { name: 'Выполнено', exact: true }).click()
+  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
+  await ask.getByLabel('Минут').fill('20')
+  await ask.getByRole('button', { name: 'Выполнено' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+
+  await card(page, 'Утро').click()
+  const reopened = page.getByRole('dialog', { name: 'Утро' })
+  await expect(reopened.getByText('выполнена', { exact: true })).toBeVisible()
+  await expect(
+    reopened.locator('.subtasks').getByRole('button', { name: 'Снять отметку: Душ' }),
+  ).toHaveAttribute('aria-pressed', 'true')
+})
+
 test('нажатие на кружок подзадачи отмечает её выполненной без открытия карточки', async ({ page }) => {
   await openApp(page)
   await quickAdd(page, 'Утро')

@@ -1,5 +1,6 @@
 import type { LocalDate } from './dates'
 import type { Task, TimeEntry } from './model'
+import { TaskTree } from './taskTree'
 
 export type CompletionOutcome =
   | { readonly type: 'Completed'; readonly tasks: Task[]; readonly entries: TimeEntry[] }
@@ -36,8 +37,10 @@ export const CompletionEngine = {
             source: 'MANUAL',
           }
         : null
+    const subtree = new TaskTree(tasks).descendants(taskId).map((item) => item.id)
+    const completedIds = new Set([taskId, ...subtree])
     const updatedTasks = tasks.map((t) =>
-      t.id === taskId ? { ...t, completed: true, notDone: false } : t,
+      completedIds.has(t.id) ? { ...t, completed: true, notDone: false } : t,
     )
     return {
       type: 'Completed',
@@ -47,6 +50,8 @@ export const CompletionEngine = {
   },
 
   markNotDone(taskId: string, tasks: readonly Task[]): Task[] {
-    return tasks.map((t) => (t.id === taskId ? { ...t, notDone: true, completed: false } : t))
+    const subtree = new TaskTree(tasks).descendants(taskId).map((item) => item.id)
+    const ids = new Set([taskId, ...subtree])
+    return tasks.map((t) => (ids.has(t.id) ? { ...t, notDone: true, completed: false } : t))
   },
 }

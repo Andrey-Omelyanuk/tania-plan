@@ -246,7 +246,7 @@ export function TaskDetailSheet({
         </section>
       )}
 
-      {open && !isParent && isScheduled(task) && (
+      {open && isScheduled(task) && (
         <div className="button-row">
           <button className="button button--success" onClick={onComplete}>
             <Check size={18} /> Выполнено
