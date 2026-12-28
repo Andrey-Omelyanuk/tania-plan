@@ -142,6 +142,8 @@ export function ClockView({
           const start = task.startMinute ?? 0
           const state = task.notDone ? 'is-not-done' : task.completed ? 'is-completed' : active ? 'is-tracking' : ''
           const overtime = active ? TrackingEngine.overtimeMinutes(active, task, now, timeZone) : 0
+          const activeElapsed = active ? TrackingEngine.elapsedMinutes(active, now) : 0
+          const fixedMinutes = actions.actualMinutesOf(task.id)
           return (
             <div
               key={task.id}
@@ -158,9 +160,9 @@ export function ClockView({
                 {formatMinuteOfDay(start)}–{formatMinuteOfDay(start + task.durationMinutes)}
               </span>
               <span className="clock-row__title">{task.title}</span>
-              {active && (
+              {(active || fixedMinutes > 0) && (
                 <span className="card__elapsed">
-                  {TrackingEngine.elapsedMinutes(active, now)} мин{overtime > 0 ? ` (+${overtime})` : ''}
+                  {fixedMinutes + activeElapsed} мин{active && overtime > 0 ? ` (+${overtime})` : ''}
                 </span>
               )}
               {!task.completed && !task.notDone && (

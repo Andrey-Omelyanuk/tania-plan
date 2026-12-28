@@ -61,9 +61,7 @@ test('выполнение без трекинга спрашивает врем
   await ask.getByRole('button', { name: 'Выполнено' }).click()
 
   await expect(page.getByRole('status')).toHaveText('Задача выполнена')
-  const sheet = page.getByRole('dialog', { name: 'Звонок' })
-  await expect(sheet.getByText('выполнена', { exact: true })).toBeVisible()
-  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await openMode(page, 'Статистика')
   await expect(page.getByTestId('stats')).toContainText('Баллы40')
 })
@@ -137,4 +135,40 @@ test('данные сохраняются в файл и загружаются 
   await openTab(fresh, 'День')
 
   await expect(card(fresh, 'Переезд')).toContainText('15:00–15:45')
+})
+
+test('после выполнения карточка задачи закрывается', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
+  await card(page, 'Звонок').getByRole('button', { name: 'Начать трекинг' }).click()
+  await page.clock.fastForward('10:00')
+  await card(page, 'Звонок').click()
+  const sheet = page.getByRole('dialog', { name: 'Звонок' })
+  await sheet.getByRole('button', { name: 'Выполнено', exact: true }).click()
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(card(page, 'Звонок')).toHaveClass(/is-completed/)
+})
+
+test('время трекинга суммируется после остановки и повторного запуска', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Отчёт', start: '08:00', minutes: 60 })
+  const taskCard = card(page, 'Отчёт')
+
+  await taskCard.getByRole('button', { name: 'Начать трекинг' }).click()
+  await page.clock.fastForward('10:00')
+  await expect(taskCard).toContainText('10 мин')
+  await taskCard.getByRole('button', { name: 'Остановить трекинг' }).click()
+  await expect(taskCard).toContainText('10 мин')
+
+  await taskCard.getByRole('button', { name: 'Начать трекинг' }).click()
+  await page.clock.fastForward('05:00')
+  await expect(taskCard).toContainText('15 мин')
+  await taskCard.getByRole('button', { name: 'Остановить трекинг' }).click()
+  await expect(taskCard).toContainText('15 мин')
+
+  await taskCard.click()
+  const sheet = page.getByRole('dialog', { name: 'Отчёт' })
+  await sheet.locator('summary').click()
+  await expect(sheet.getByTestId('actual')).toHaveText('15 мин')
 })

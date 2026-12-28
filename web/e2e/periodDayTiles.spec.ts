@@ -86,7 +86,7 @@ test('кольцо вокруг значка показывает процент
   const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
   await ask.getByLabel('Минут').fill('20')
   await ask.getByRole('button', { name: 'Выполнено' }).click()
-  await page.getByRole('dialog', { name: 'Звонок' }).getByRole('button', { name: 'Закрыть' }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await openDayTiles(page)
 
   const ring = (title: string) => tile(page, title).locator('.tile__ring')

@@ -81,8 +81,9 @@ export function TaskDetailSheet({
   const children = tree.childrenOf(task.id)
   const isParent = children.length > 0
   const session = data.sessions.find((s) => s.taskId === task.id && isActive(s))
+  const activeElapsed = session ? TrackingEngine.elapsedMinutes(session, now) : 0
   const percent = progress.percent(task.id)
-  const actual = PointsEngine.actualMinutes(data.entries, task.id)
+  const actual = PointsEngine.actualMinutes(data.entries, task.id) + activeElapsed
   const open = !task.completed && !task.notDone
   const hasMarks = task.rolledOver || task.notDone || task.completed
 
@@ -254,7 +255,7 @@ export function TaskDetailSheet({
         <div className="tracking">
           <div className="tracking__time" data-testid="tracking-elapsed">
             <span className="pulse" aria-hidden="true" />
-            Идёт трекинг: {TrackingEngine.elapsedMinutes(session, now)} мин
+            Идёт трекинг: {activeElapsed} мин
             {(() => {
               const overtime = TrackingEngine.overtimeMinutes(session, task, now, timeZone)
               return overtime > 0 ? <span className="tracking__overtime"> · переработка {overtime} мин</span> : null

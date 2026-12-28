@@ -25,6 +25,7 @@ const DRAG_SNAP_MINUTES = 5
 
 export interface TimelineActions {
   percentOf: (taskId: string) => number
+  actualMinutesOf: (taskId: string) => number
   activeByTask: Map<string, TrackingSession>
   onTaskClick: (taskId: string) => void
   onStartTracking: (taskId: string) => void
@@ -85,6 +86,7 @@ export function Timeline({
       active={actions.activeByTask.get(item.task.id) ?? null}
       now={now}
       percent={actions.percentOf(item.task.id)}
+      fixedMinutes={actions.actualMinutesOf(item.task.id)}
       onClick={() => actions.onTaskClick(item.task.id)}
       onStart={() => actions.onStartTracking(item.task.id)}
       onStop={(sessionId) => actions.onStopTracking(sessionId)}
@@ -154,6 +156,7 @@ function TimelineCard({
   active,
   now,
   percent,
+  fixedMinutes,
   onClick,
   onStart,
   onStop,
@@ -167,6 +170,7 @@ function TimelineCard({
   active: TrackingSession | null
   now: number
   percent: number
+  fixedMinutes: number
   onClick: () => void
   onStart: () => void
   onStop: (sessionId: string) => void
@@ -215,7 +219,8 @@ function TimelineCard({
   const compact = orientation === 'vertical' && extent < 52
 
   const state = task.notDone ? 'is-not-done' : task.completed ? 'is-completed' : active ? 'is-tracking' : ''
-  const elapsed = active ? TrackingEngine.elapsedMinutes(active, now) : 0
+  const activeElapsed = active ? TrackingEngine.elapsedMinutes(active, now) : 0
+  const totalMinutes = fixedMinutes + activeElapsed
   const overtime = active ? TrackingEngine.overtimeMinutes(active, task, now, timeZone) : 0
   const timeText =
     dragMinutes !== null
@@ -247,10 +252,10 @@ function TimelineCard({
         <div className="card__title">{task.title}</div>
         <div className="card__time">
           {timeText}
-          {active && (
+          {(active || fixedMinutes > 0) && (
             <span className="card__elapsed">
               {' · '}
-              {elapsed} мин{overtime > 0 ? ` (+${overtime})` : ''}
+              {totalMinutes} мин{active && overtime > 0 ? ` (+${overtime})` : ''}
             </span>
           )}
         </div>

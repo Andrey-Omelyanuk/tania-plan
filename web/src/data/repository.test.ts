@@ -136,6 +136,25 @@ describe('PlannerRepository', () => {
     expect(repo.data.tasks.filter((t) => t.parentId === parentId).map((t) => t.id)).toEqual(['a', 'b'])
   })
 
+  test('время трекинга фиксируется после остановки и суммируется при повторном запуске', () => {
+    let now = at(9, 0)
+    const repo = repository(new MemoryStorage(), () => now)
+    repo.addTask(scheduleTask(makeTask({ id: 't', title: 'Задача' }), date, minuteOfDay(9, 0), 60))
+
+    repo.startTracking('t')
+    now = at(9, 10)
+    repo.stopTracking(repo.data.sessions[0]!.id)
+
+    now = at(9, 15)
+    repo.startTracking('t')
+    now = at(9, 20)
+    const second = repo.data.sessions.find(isActive)!
+    repo.stopTracking(second.id)
+
+    expect(repo.data.entries.filter((entry) => entry.taskId === 't').map((entry) => entry.minutes)).toEqual([10, 5])
+    expect(repo.data.entries.reduce((sum, entry) => sum + entry.minutes, 0)).toBe(15)
+  })
+
   test('дневник сохраняет запись и убирает пустую', () => {
     const repo = repository()
     repo.setDiaryEntry(date, { expenditure: 500, intake: 2000, comment: 'Хороший день' })

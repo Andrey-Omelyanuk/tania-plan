@@ -96,6 +96,7 @@ export function DayScreen({
 
   const actions: TimelineActions = {
     percentOf: (id) => progress.percent(id),
+    actualMinutesOf: (id) => PointsEngine.actualMinutes(data.entries, id),
     activeByTask,
     onTaskClick,
     onStartTracking,

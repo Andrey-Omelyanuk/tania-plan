@@ -73,7 +73,7 @@ export function App() {
     notify(count === 1 ? 'Задача выполнена' : `Выполнено задач: ${count}`)
   }
 
-  const completeTasks = (taskIds: string[]) => {
+  const completeTasks = (taskIds: string[]): boolean => {
     const manual: string[] = []
     let completed = 0
     for (const taskId of taskIds) {
@@ -87,9 +87,10 @@ export function App() {
     if (manual.length > 0) {
       setManualTaskIds(manual)
       finishCompleted(completed)
-    } else {
-      finishCompleted(completed)
+      return false
     }
+    finishCompleted(completed)
+    return true
   }
 
   const moveTasks = (taskIds: string[], target: LocalDate) => {
@@ -297,7 +298,9 @@ export function App() {
           onOpenTask={setDetailTaskId}
           onStartTracking={() => repository.startTracking(detailTask.id)}
           onStopTracking={(id) => repository.stopTracking(id)}
-          onComplete={() => completeTasks([detailTask.id])}
+          onComplete={() => {
+            if (completeTasks([detailTask.id])) setDetailTaskId(null)
+          }}
           onMarkNotDone={() => {
             markNotDone(detailTask.id)
             setDetailTaskId(null)
@@ -333,6 +336,7 @@ export function App() {
             if (outcome.type === 'Completed') {
               const rest = manualTaskIds.slice(1)
               setManualTaskIds(rest)
+              setDetailTaskId((id) => (id === manualTask.id ? null : id))
               if (rest.length === 0) notify('Задача выполнена')
             } else if (outcome.type === 'Rejected') {
               notify(outcome.reason)
