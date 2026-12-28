@@ -75,6 +75,34 @@ export async function openTab(page: Page, name: string) {
   await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name }).click()
 }
 
+/** Waits until the latest state containing the marker reaches IndexedDB before reloading. */
+export async function waitForSaved(page: Page, fragment: string) {
+  await expect
+    .poll(async () => {
+      const saved = await page.evaluate(async () => {
+        return await new Promise<string | null>((resolve, reject) => {
+          const request = indexedDB.open('tania-plan', 1)
+          request.onupgradeneeded = () => request.result.createObjectStore('documents')
+          request.onsuccess = () => {
+            const db = request.result
+            const get = db.transaction('documents', 'readonly').objectStore('documents').get('planner')
+            get.onsuccess = () => {
+              db.close()
+              resolve(typeof get.result === 'string' ? get.result : null)
+            }
+            get.onerror = () => {
+              db.close()
+              reject(get.error)
+            }
+          }
+          request.onerror = () => reject(request.error)
+        })
+      })
+      return saved !== null && saved.includes(fragment)
+    })
+    .toBe(true)
+}
+
 export async function openMode(
   page: Page,
   section: 'Дневник прогресса' | 'Тренинг' | 'Семейное' | 'Статистика' = 'Дневник прогресса',

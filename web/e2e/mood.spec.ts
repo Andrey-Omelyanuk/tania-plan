@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openTab } from './helpers'
+import { openApp, openTab, waitForSaved } from './helpers'
 
 async function openMonth(page: Page) {
   await openTab(page, 'Периоды')
@@ -67,6 +67,7 @@ test('смайлик дня сохраняется после перезагру
   await openMonth(page)
   await selectDay(page)
   await picker(page).getByRole('button', { name: 'Сердце', exact: true }).click()
+  await waitForSaved(page, '"mood": "LOVE"')
 
   await page.reload()
   await openMonth(page)

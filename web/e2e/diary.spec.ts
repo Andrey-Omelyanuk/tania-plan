@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openMode, openTab } from './helpers'
+import { openApp, openMode, openTab, waitForSaved } from './helpers'
 
 async function openDiary(page: Page) {
   await openMode(page, 'Дневник прогресса')
@@ -106,6 +106,7 @@ test('в дневнике можно оставить комментарий', a
 
   await comment.fill('Хороший день')
   await expect(comment).toHaveValue('Хороший день')
+  await waitForSaved(page, 'Хороший день')
   await page.reload()
   await openDiary(page)
   await expect(row(page, '2026-11-09').getByLabel('Комментарий за 9 ноября 2026')).toHaveValue('Хороший день')
@@ -119,6 +120,7 @@ test('записи дневника сохраняются после перез
   await today.getByLabel('Приход калорий за 9 ноября 2026').fill('2000')
   await today.getByLabel('Комментарий за 9 ноября 2026').fill('Хороший день')
   await expect(today.locator('.diary__balance')).toHaveText('227')
+  await waitForSaved(page, 'Хороший день')
 
   await page.reload()
   await openDiary(page)
@@ -160,12 +162,14 @@ test('выбранный период меняет баланс за перио�
   await openApp(page)
   await openDiary(page)
   await enterDay(page, '2026-11-09', '9 ноября 2026', '500', '2000')
+  await waitForSaved(page, '"expenditure": 500')
 
   await page.clock.setFixedTime(new Date('2026-11-15T08:00:00+03:00'))
   await page.reload()
   await openDiary(page)
   await enterDay(page, '2026-11-15', '15 ноября 2026', '200', '1500')
   await expect(page.getByTestId('diary-period')).toHaveText('254')
+  await waitForSaved(page, '"expenditure": 200')
 
   await page.clock.setFixedTime(new Date('2026-11-17T08:00:00+03:00'))
   await page.reload()
@@ -194,6 +198,7 @@ test('дневник показывает общий баланс и балан�
   await openApp(page)
   await openDiary(page)
   await enterDay(page, '2026-11-09', '9 ноября 2026', '500', '2000')
+  await waitForSaved(page, '"expenditure": 500')
 
   await page.clock.setFixedTime(new Date('2026-11-15T08:00:00+03:00'))
   await page.reload()
@@ -201,6 +206,7 @@ test('дневник показывает общий баланс и балан�
   await enterDay(page, '2026-11-15', '15 ноября 2026', '200', '1500')
   await expect(page.getByTestId('diary-total')).toHaveText('254')
   await expect(page.getByTestId('diary-period')).toHaveText('254')
+  await waitForSaved(page, '"expenditure": 200')
 
   await page.clock.setFixedTime(new Date('2026-11-17T08:00:00+03:00'))
   await page.reload()

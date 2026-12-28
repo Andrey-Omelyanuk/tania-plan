@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { card, openApp, openTab } from './helpers'
+import { card, openApp, openTab, waitForSaved } from './helpers'
 
 const unscheduled = (page: Page) => page.getByRole('region', { name: 'Задачи дня без времени' })
 
@@ -64,6 +64,7 @@ test('ежедневная задача из расписания появляе
   })
   await openTab(page, 'День')
   await unscheduled(page).getByRole('button', { name: 'Не выполнена: Зарядка' }).click()
+  await waitForSaved(page, '"notDone": true')
 
   await page.clock.setFixedTime(new Date('2026-11-10T08:00:00+03:00'))
   await page.reload()
@@ -89,6 +90,7 @@ test('еженедельное расписание создаёт задачу 
 
   await openTab(page, 'День')
   await expect(unscheduled(page)).toHaveCount(0)
+  await waitForSaved(page, 'Совещание')
 
   await page.clock.setFixedTime(new Date('2026-11-11T08:00:00+03:00'))
   await page.reload()
@@ -107,6 +109,7 @@ test('ежемесячное расписание создаёт задачу в
 
   await openTab(page, 'День')
   await expect(unscheduled(page)).toHaveCount(0)
+  await waitForSaved(page, 'Отчёт')
 
   await page.clock.setFixedTime(new Date('2026-12-07T08:00:00+03:00'))
   await page.reload()
@@ -121,10 +124,12 @@ test('расписание можно выключить и снова вклю�
   })
   await openTab(page, 'День')
   await unscheduled(page).getByRole('button', { name: 'Не выполнена: Зарядка' }).click()
+  await waitForSaved(page, '"notDone": true')
 
   await openSchedule(page)
   await page.getByRole('switch', { name: 'Расписание «Зарядка»' }).uncheck()
   await expect(page.getByRole('status')).toHaveText('Расписание выключено')
+  await waitForSaved(page, '"enabled": false')
 
   await page.clock.setFixedTime(new Date('2026-11-10T08:00:00+03:00'))
   await page.reload()
