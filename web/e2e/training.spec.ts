@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, openMode } from './helpers'
+import { card, openApp, openMode, openTab } from './helpers'
 
 async function openTraining(page: Page) {
   await openMode(page, 'Тренинг')
@@ -232,4 +232,71 @@ test('можно добавить несколько тренировок и у�
 
   await expect(page.getByRole('dialog', { name: 'Тренировка 2' })).toHaveCount(0)
   await expect(page.locator('.training-card')).toHaveCount(1)
+})
+
+test('кнопка «Тренироваться» находится над кнопкой «Добавить упражнение»', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+
+  const start = (await block.getByRole('button', { name: 'Тренироваться' }).boundingBox())!
+  const add = (await block.getByRole('button', { name: 'Добавить упражнение' }).boundingBox())!
+  expect(start.y + start.height).toBeLessThanOrEqual(add.y)
+})
+
+test('кнопка «Тренироваться» открывает таблицу тренировки во весь экран без шапки', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+
+  await block.getByRole('button', { name: 'Тренироваться' }).click()
+
+  const focus = page.getByRole('dialog', { name: 'Тренировка', exact: true })
+  await expect(focus).toBeVisible()
+  await expect(focus.getByRole('table')).toBeVisible()
+  await expect(focus.getByLabel('Название тренировки')).toHaveCount(0)
+  await expect(focus.getByRole('tab')).toHaveCount(0)
+  await expect(focus.getByRole('button', { name: 'Добавить упражнение' })).toHaveCount(0)
+  const box = (await focus.boundingBox())!
+  const viewport = page.viewportSize()!
+  expect(box.width).toBeGreaterThanOrEqual(viewport.width - 1)
+  expect(box.height).toBeGreaterThanOrEqual(viewport.height - 1)
+})
+
+test('в полноэкранной таблице можно вписывать веса', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+  await block.getByRole('button', { name: 'Тренироваться' }).click()
+  const focus = page.getByRole('dialog', { name: 'Тренировка', exact: true })
+
+  await focus.getByLabel('Вес, упражнение 1, подход 1', { exact: true }).fill('42')
+  await expect(focus.getByLabel('Вес, упражнение 1, подход 1', { exact: true })).toHaveValue('42')
+
+  await focus.getByRole('button', { name: 'Закрыть тренировку' }).click()
+  await expect(block.getByLabel('Вес, упражнение 1, подход 1', { exact: true })).toHaveValue('42')
+})
+
+test('при нажатии «Тренироваться» в план добавляется задача тренировки со временем', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+  await block.getByRole('button', { name: 'Тренироваться' }).click()
+  await page.getByRole('dialog', { name: 'Тренировка', exact: true }).getByRole('button', { name: 'Закрыть тренировку' }).click()
+  await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await openTab(page, 'День')
+
+  await expect(card(page, 'Тренировка 1')).toContainText('08:00–09:00')
+})
+
+test('при нажатии «Тренироваться» запускается трекинг задачи тренировки', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+  await block.getByRole('button', { name: 'Тренироваться' }).click()
+  await page.getByRole('dialog', { name: 'Тренировка', exact: true }).getByRole('button', { name: 'Закрыть тренировку' }).click()
+  await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await openTab(page, 'День')
+
+  await expect(card(page, 'Тренировка 1').getByRole('button', { name: 'Остановить трекинг' })).toBeVisible()
 })

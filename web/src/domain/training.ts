@@ -56,6 +56,29 @@ export function trainingWeekValue(
   return exercise[field][weekIndex]?.[setIndex] ?? ''
 }
 
+export function setTrainingSetValue(
+  workout: TrainingWorkout,
+  exerciseId: string,
+  weekIndex: number,
+  field: 'weights' | 'reps',
+  setIndex: number,
+  value: string,
+): TrainingWorkout {
+  return {
+    ...workout,
+    exercises: workout.exercises.map((exercise) => {
+      if (exercise.id !== exerciseId) return exercise
+      const matrix = exercise[field].map((week) => [...week])
+      while (matrix.length <= weekIndex) matrix.push([])
+      const values = [...(matrix[weekIndex] ?? [])]
+      while (values.length <= setIndex) values.push('')
+      values[setIndex] = value
+      matrix[weekIndex] = values
+      return { ...exercise, [field]: matrix }
+    }),
+  }
+}
+
 function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
   const active = workout.exercises.filter((exercise) => exercise.sets > 0)
   if (active.length === 0) return false

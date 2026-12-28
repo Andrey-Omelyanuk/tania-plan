@@ -4,25 +4,32 @@ import {
   TrainingEngine,
   newTrainingExercise,
   newTrainingWorkout,
+  setTrainingSetValue,
   trainingWeekValue,
   type TrainingExercise,
   type TrainingWorkout,
 } from '../../domain'
 import { newId } from '../../data/ids'
+import { useBackClose } from '../backStack'
 import { EmptyState, Field, Sheet } from '../components'
-import { ChevronRight, Copy, Plus, Trash } from '../icons'
+import { ChevronRight, Close, Copy, Plus, Trash } from '../icons'
 
 export function TrainingScreen({
   workouts,
   onSaveWorkout,
   onDeleteWorkout,
+  onStartWorkoutTraining,
 }: {
   workouts: readonly TrainingWorkout[]
   onSaveWorkout: (workout: TrainingWorkout) => void
   onDeleteWorkout: (workoutId: string) => void
+  onStartWorkoutTraining: (workout: TrainingWorkout) => void
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
+  const [focus, setFocus] = useState<{ workoutId: string; weekIndex: number } | null>(null)
   const openWorkout = openId ? workouts.find((workout) => workout.id === openId) ?? null : null
+  const focusWorkout = focus ? workouts.find((workout) => workout.id === focus.workoutId) ?? null : null
+  useBackClose(focus !== null, () => setFocus(null))
 
   const createWorkout = () =>
     onSaveWorkout(newTrainingWorkout({ id: newId(), exerciseId: newId(), number: workouts.length + 1 }))
@@ -75,7 +82,38 @@ export function TrainingScreen({
             onDeleteWorkout(openWorkout.id)
             setOpenId(null)
           }}
+          onTrain={(weekIndex) => {
+            onStartWorkoutTraining(openWorkout)
+            setFocus({ workoutId: openWorkout.id, weekIndex })
+          }}
         />
+      )}
+
+      {focusWorkout && focus && (
+        <div className="training-focus" role="dialog" aria-modal="true" aria-label="Тренировка">
+          <button
+            type="button"
+            className="icon-button training-focus__close"
+            aria-label="Закрыть тренировку"
+            onClick={() => setFocus(null)}
+          >
+            <Close size={22} />
+          </button>
+          <div className="training-focus__scroll">
+            <TrainingTable
+              workout={focusWorkout}
+              weekIndex={Math.min(focus.weekIndex, focusWorkout.weekCount - 1)}
+              onSetCell={(exerciseId, field, setIndex, value) => {
+                const weekIndex = Math.min(focus.weekIndex, focusWorkout.weekCount - 1)
+                onSaveWorkout(
+                  TrainingEngine.addNextWeekIfComplete(
+                    setTrainingSetValue(focusWorkout, exerciseId, weekIndex, field, setIndex, value),
+                  ),
+                )
+              }}
+            />
+          </div>
+        </div>
       )}
     </div>
   )
@@ -86,16 +124,16 @@ function WorkoutEditor({
   onClose,
   onSave,
   onDelete,
+  onTrain,
 }: {
   workout: TrainingWorkout
   onClose: () => void
   onSave: (workout: TrainingWorkout) => void
   onDelete: () => void
+  onTrain: (weekIndex: number) => void
 }) {
   const [activeWeek, setActiveWeek] = useState(0)
   const [menuExerciseId, setMenuExerciseId] = useState<string | null>(null)
-  const maxSets = TrainingEngine.maxSets(workout)
-  const setIndexes = Array.from({ length: maxSets }, (_, index) => index)
   const weeks = Array.from({ length: workout.weekCount }, (_, index) => index)
   const menuExercise = menuExerciseId
     ? workout.exercises.find((exercise) => exercise.id === menuExerciseId) ?? null
@@ -118,22 +156,6 @@ function WorkoutEditor({
     update({ exercises: workout.exercises.filter((exercise) => exercise.id !== exerciseId) })
   const addExercise = () =>
     update({ exercises: [...workout.exercises, newTrainingExercise(newId())] })
-  const setCell = (
-    exercise: TrainingExercise,
-    field: 'weights' | 'reps',
-    setIndex: number,
-    value: string,
-  ) => {
-    updateExercise(exercise.id, (current) => {
-      const matrix = current[field].map((week) => [...week])
-      while (matrix.length <= activeWeek) matrix.push([])
-      const values = [...(matrix[activeWeek] ?? [])]
-      while (values.length <= setIndex) values.push('')
-      values[setIndex] = value
-      matrix[activeWeek] = values
-      return { ...current, [field]: matrix }
-    })
-  }
 
   return (
     <Sheet open full title={workout.title || 'Тренировка'} onClose={onClose}>
@@ -194,120 +216,29 @@ function WorkoutEditor({
         </button>
       )}
 
-      <div className="training-scroll">
-        <table
-          className="training-table"
-          aria-label={`Таблица тренировки «${workout.title || 'Тренировка'}», неделя ${activeWeek + 1}`}
-        >
-          <thead>
-            <tr>
-              <th rowSpan={2} scope="col" className="training-table__col-name">
-                Упражнение
-              </th>
-              <th rowSpan={2} scope="col" className="training-table__col-sets">
-                Подходы
-              </th>
-              <th rowSpan={2} scope="col" className="training-table__col-reference">
-                Ориентир
-              </th>
-              <th colSpan={maxSets} scope="colgroup">
-                Неделя {activeWeek + 1}
-              </th>
-            </tr>
-            <tr>
-              {setIndexes.map((index) => (
-                <th key={index} scope="col">
-                  {index + 1}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {workout.exercises.map((exercise, exerciseIndex) => {
-              const number = exerciseIndex + 1
-              return (
-                <Fragment key={exercise.id}>
-                  <tr>
-                    <td rowSpan={2} className="training-table__exercise-cell">
-                      <ExerciseNameButton
-                        number={number}
-                        name={exercise.name}
-                        onLongPress={() => setMenuExerciseId(exercise.id)}
-                      />
-                    </td>
-                    <td rowSpan={2} className="training-table__sets-cell">
-                      <input
-                        className="training__input training__input--sets"
-                        inputMode="numeric"
-                        aria-label={`Подходы упражнения ${number}`}
-                        value={exercise.sets}
-                        onChange={(event) => {
-                          const digits = event.target.value.replace(/[^\d]/g, '')
-                          const sets = digits === '' ? 0 : Math.min(Number(digits), 20)
-                          updateExercise(exercise.id, (current) => ({ ...current, sets }))
-                        }}
-                      />
-                    </td>
-                    <td rowSpan={2} className="training-table__reference-cell">
-                      <input
-                        className="training__input"
-                        aria-label={`Ориентир упражнения ${number}`}
-                        placeholder="Коммент"
-                        value={exercise.reference}
-                        onChange={(event) =>
-                          updateExercise(exercise.id, (current) => ({ ...current, reference: event.target.value }))
-                        }
-                      />
-                    </td>
-                    {setIndexes.map((setIndex) => {
-                      const active = setIndex < exercise.sets
-                      return active ? (
-                        <td key={setIndex} className="training__set-cell is-active">
-                          <input
-                            className="training__input training__input--cell"
-                            inputMode="decimal"
-                            aria-label={`Вес, упражнение ${number}, подход ${setIndex + 1}`}
-                            placeholder="кг"
-                            value={trainingWeekValue(exercise, 'weights', activeWeek, setIndex)}
-                            onChange={(event) => setCell(exercise, 'weights', setIndex, event.target.value)}
-                          />
-                        </td>
-                      ) : (
-                        <td key={setIndex} className="training__set-cell is-unused" />
-                      )
-                    })}
-                  </tr>
-                  <tr>
-                    {setIndexes.map((setIndex) => {
-                      const active = setIndex < exercise.sets
-                      return active ? (
-                        <td key={setIndex} className="training__set-cell is-active">
-                          <input
-                            className="training__input training__input--cell"
-                            inputMode="numeric"
-                            aria-label={`Повторы, упражнение ${number}, подход ${setIndex + 1}`}
-                            placeholder="повт"
-                            value={trainingWeekValue(exercise, 'reps', activeWeek, setIndex)}
-                            onChange={(event) => setCell(exercise, 'reps', setIndex, event.target.value)}
-                          />
-                        </td>
-                      ) : (
-                        <td key={setIndex} className="training__set-cell is-unused" />
-                      )
-                    })}
-                  </tr>
-                </Fragment>
-              )
-            })}
-          </tbody>
-        </table>
-      </div>
+      <TrainingTable
+        workout={workout}
+        weekIndex={activeWeek}
+        onSetCell={(exerciseId, field, setIndex, value) =>
+          commit(setTrainingSetValue(workout, exerciseId, activeWeek, field, setIndex, value))
+        }
+        onSetSets={(exerciseId, sets) =>
+          updateExercise(exerciseId, (current) => ({ ...current, sets }))
+        }
+        onSetReference={(exerciseId, reference) =>
+          updateExercise(exerciseId, (current) => ({ ...current, reference }))
+        }
+        onExerciseLongPress={setMenuExerciseId}
+      />
 
       <p className="training__hint">
         Долгое нажатие на упражнение — изменить текст или удалить. Когда все вес и повторы недели заполнены,
         появится следующая неделя.
       </p>
 
+      <button type="button" className="button button--primary button--wide training__start" onClick={() => onTrain(activeWeek)}>
+        Тренироваться
+      </button>
       <button type="button" className="button button--wide training__add-exercise" onClick={addExercise}>
         <Plus size={16} /> Добавить упражнение
       </button>
@@ -332,6 +263,153 @@ function WorkoutEditor({
   )
 }
 
+function TrainingTable({
+  workout,
+  weekIndex,
+  onSetCell,
+  onSetSets,
+  onSetReference,
+  onExerciseLongPress,
+}: {
+  workout: TrainingWorkout
+  weekIndex: number
+  onSetCell: (exerciseId: string, field: 'weights' | 'reps', setIndex: number, value: string) => void
+  onSetSets?: (exerciseId: string, sets: number) => void
+  onSetReference?: (exerciseId: string, reference: string) => void
+  onExerciseLongPress?: (exerciseId: string) => void
+}) {
+  const maxSets = TrainingEngine.maxSets(workout)
+  const setIndexes = Array.from({ length: maxSets }, (_, index) => index)
+  const editable = onSetSets !== undefined && onSetReference !== undefined && onExerciseLongPress !== undefined
+
+  return (
+    <div className="training-scroll">
+      <table
+        className="training-table"
+        aria-label={`Таблица тренировки «${workout.title || 'Тренировка'}», неделя ${weekIndex + 1}`}
+      >
+        <thead>
+          <tr>
+            <th rowSpan={2} scope="col" className="training-table__col-name">
+              Упражнение
+            </th>
+            <th rowSpan={2} scope="col" className="training-table__col-sets">
+              Подходы
+            </th>
+            <th rowSpan={2} scope="col" className="training-table__col-reference">
+              Ориентир
+            </th>
+            <th colSpan={maxSets} scope="colgroup">
+              Неделя {weekIndex + 1}
+            </th>
+          </tr>
+          <tr>
+            {setIndexes.map((index) => (
+              <th key={index} scope="col">
+                {index + 1}
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {workout.exercises.map((exercise, exerciseIndex) => {
+            const number = exerciseIndex + 1
+            return (
+              <Fragment key={exercise.id}>
+                <tr>
+                  <td rowSpan={2} className="training-table__exercise-cell">
+                    {onExerciseLongPress ? (
+                      <ExerciseNameButton
+                        number={number}
+                        name={exercise.name}
+                        onLongPress={() => onExerciseLongPress(exercise.id)}
+                      />
+                    ) : (
+                      <span className="training__exercise-name training__exercise-name--static">
+                        {exercise.name || 'Название упражнения'}
+                      </span>
+                    )}
+                  </td>
+                  <td rowSpan={2} className="training-table__sets-cell">
+                    {editable ? (
+                      <input
+                        className="training__input training__input--sets"
+                        inputMode="numeric"
+                        aria-label={`Подходы упражнения ${number}`}
+                        value={exercise.sets}
+                        onChange={(event) => {
+                          const digits = event.target.value.replace(/[^\d]/g, '')
+                          const sets = digits === '' ? 0 : Math.min(Number(digits), 20)
+                          onSetSets!(exercise.id, sets)
+                        }}
+                      />
+                    ) : (
+                      <span className="training__static-value">{exercise.sets}</span>
+                    )}
+                  </td>
+                  <td rowSpan={2} className="training-table__reference-cell">
+                    {editable ? (
+                      <input
+                        className="training__input"
+                        aria-label={`Ориентир упражнения ${number}`}
+                        placeholder="Коммент"
+                        value={exercise.reference}
+                        onChange={(event) => onSetReference!(exercise.id, event.target.value)}
+                      />
+                    ) : (
+                      <span className="training__static-value">{exercise.reference || '—'}</span>
+                    )}
+                  </td>
+                  {setIndexes.map((setIndex) => {
+                    const active = setIndex < exercise.sets
+                    return active ? (
+                      <td key={setIndex} className="training__set-cell is-active">
+                        <input
+                          className="training__input training__input--cell"
+                          inputMode="decimal"
+                          aria-label={`Вес, упражнение ${number}, подход ${setIndex + 1}`}
+                          placeholder="кг"
+                          value={trainingWeekValue(exercise, 'weights', weekIndex, setIndex)}
+                          onChange={(event) =>
+                            onSetCell(exercise.id, 'weights', setIndex, event.target.value)
+                          }
+                        />
+                      </td>
+                    ) : (
+                      <td key={setIndex} className="training__set-cell is-unused" />
+                    )
+                  })}
+                </tr>
+                <tr>
+                  {setIndexes.map((setIndex) => {
+                    const active = setIndex < exercise.sets
+                    return active ? (
+                      <td key={setIndex} className="training__set-cell is-active">
+                        <input
+                          className="training__input training__input--cell"
+                          inputMode="numeric"
+                          aria-label={`Повторы, упражнение ${number}, подход ${setIndex + 1}`}
+                          placeholder="повт"
+                          value={trainingWeekValue(exercise, 'reps', weekIndex, setIndex)}
+                          onChange={(event) =>
+                            onSetCell(exercise.id, 'reps', setIndex, event.target.value)
+                          }
+                        />
+                      </td>
+                    ) : (
+                      <td key={setIndex} className="training__set-cell is-unused" />
+                    )
+                  })}
+                </tr>
+              </Fragment>
+            )
+          })}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
 function ExerciseNameButton({
   number,
   name,
@@ -343,7 +421,6 @@ function ExerciseNameButton({
 }) {
   const timer = useRef<number | undefined>(undefined)
   const start = useRef<{ x: number; y: number } | null>(null)
-  const longPressed = useRef(false)
 
   useEffect(() => () => window.clearTimeout(timer.current), [])
 
@@ -355,11 +432,9 @@ function ExerciseNameButton({
 
   const pointerDown = (event: ReactPointerEvent<HTMLButtonElement>) => {
     if (event.button !== 0) return
-    longPressed.current = false
     start.current = { x: event.clientX, y: event.clientY }
     timer.current = window.setTimeout(() => {
       timer.current = undefined
-      longPressed.current = true
       navigator.vibrate?.(15)
       onLongPress()
     }, 450)
@@ -383,9 +458,6 @@ function ExerciseNameButton({
         event.preventDefault()
         clear()
         onLongPress()
-      }}
-      onClick={() => {
-        longPressed.current = false
       }}
     >
       {name || 'Название упражнения'}

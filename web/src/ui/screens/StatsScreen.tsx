@@ -19,6 +19,7 @@ export function StatsScreen({
   onDiaryEntryChange,
   onSaveWorkout,
   onDeleteWorkout,
+  onStartWorkoutTraining,
 }: {
   date: LocalDate
   today: LocalDate
@@ -29,6 +30,7 @@ export function StatsScreen({
   onDiaryEntryChange: (date: LocalDate, entry: DiaryFields) => void
   onSaveWorkout: (workout: PlannerData['workouts'][number]) => void
   onDeleteWorkout: (workoutId: string) => void
+  onStartWorkoutTraining: (workout: PlannerData['workouts'][number]) => void
 }) {
   const [section, setSection] = useState<ModeSection>('DIARY')
   const stats = useMemo(
@@ -74,7 +76,12 @@ export function StatsScreen({
         <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />
       )}
       {section === 'TRAINING' && (
-        <TrainingScreen workouts={data.workouts} onSaveWorkout={onSaveWorkout} onDeleteWorkout={onDeleteWorkout} />
+        <TrainingScreen
+          workouts={data.workouts}
+          onSaveWorkout={onSaveWorkout}
+          onDeleteWorkout={onDeleteWorkout}
+          onStartWorkoutTraining={onStartWorkoutTraining}
+        />
       )}
       {section === 'FAMILY' && (
         <EmptyState title="Семейное" text="Здесь появится семейный раздел." />

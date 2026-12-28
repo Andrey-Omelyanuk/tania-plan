@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
-import { Periods, dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType } from '../domain'
+import { MINUTES_PER_DAY, Periods, dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType, type TrainingWorkout } from '../domain'
 import { InvalidDataError } from '../data/serialization'
 import { newId } from '../data/ids'
 import { Toast } from './components'
@@ -129,6 +129,24 @@ export function App() {
     )
   }
 
+  const startWorkoutTraining = (workout: TrainingWorkout) => {
+    const nowMinute = minuteOfDayAt(now, timeZone)
+    const startMinute = Math.min(Math.floor(nowMinute / 5) * 5, MINUTES_PER_DAY - 60)
+    const task = makeTask({
+      id: newId(),
+      title: workout.title || 'Тренировка',
+      horizon: 'DAY',
+      dueDate: today,
+      scheduledDate: today,
+      startMinute,
+      durationMinutes: 60,
+      createdAtMillis: Date.now(),
+    })
+    repository.addTask(task)
+    repository.startTracking(task.id)
+    notify('Тренировка добавлена в план, трекинг запущен')
+  }
+
   const exportData = () => {
     const blob = new Blob([repository.exportText()], { type: 'application/json' })
     const url = URL.createObjectURL(blob)
@@ -228,6 +246,7 @@ export function App() {
             onDiaryEntryChange={(entryDate, entry) => repository.setDiaryEntry(entryDate, entry)}
             onSaveWorkout={(workout) => repository.saveWorkout(workout)}
             onDeleteWorkout={(workoutId) => repository.deleteWorkout(workoutId)}
+            onStartWorkoutTraining={startWorkoutTraining}
           />
         )}
         {tab === 'SETTINGS' && (

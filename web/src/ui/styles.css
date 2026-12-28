@@ -1646,6 +1646,43 @@ button:disabled {
   width: 100%;
 }
 
+.training__start {
+  width: 100%;
+}
+
+.training-focus {
+  position: fixed;
+  inset: 0;
+  z-index: 55;
+  overflow-y: auto;
+  padding: calc(var(--safe-top) + 8px) 8px calc(var(--safe-bottom) + 16px);
+  background: var(--bg);
+}
+
+.training-focus__close {
+  position: fixed;
+  top: calc(var(--safe-top) + 6px);
+  right: 10px;
+  z-index: 56;
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.training-focus__scroll {
+  padding-top: 38px;
+}
+
+.training__exercise-name--static {
+  min-height: 40px;
+}
+
+.training__static-value {
+  display: block;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--text-2);
+}
+
 .training-weeks {
   display: flex;
   gap: 6px;
