@@ -128,8 +128,8 @@ test('объединённые задачи становятся подзада�
 
   await rowButton(page, 'Без названия').click()
   const subtasks = page.getByRole('dialog', { name: 'Без названия' }).locator('.subtasks')
-  await expect(subtasks.getByRole('button', { name: /^Первая/ })).toBeVisible()
-  await expect(subtasks.getByRole('button', { name: /^Вторая/ })).toBeVisible()
+  await expect(subtasks).toContainText('Первая')
+  await expect(subtasks).toContainText('Вторая')
 })
 
 test('после действия выбор задач сбрасывается', async ({ page }) => {

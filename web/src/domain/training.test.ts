@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { TrainingEngine, newTrainingExercise, newTrainingWorkout, type TrainingWorkout } from './index'
+import {
+  TrainingEngine,
+  nextTrainingMark,
+  newTrainingExercise,
+  newTrainingWorkout,
+  setTrainingMark,
+  type TrainingWorkout,
+} from './index'
 
 function workoutWith(exercises = [newTrainingExercise('e1', 3)]): TrainingWorkout {
   return { ...newTrainingWorkout({ id: 'w', exerciseId: 'e1', number: 1 }), exercises }
@@ -48,5 +55,15 @@ describe('TrainingEngine', () => {
 
     expect(copied.exercises[0]!.weights[1]).toEqual(['20', '25'])
     expect(copied.exercises[0]!.reps[1]).toBeUndefined()
+  })
+
+  test('ОФП отмечается галочкой или крестиком', () => {
+    const exercise = { ...newTrainingExercise('e1', 1), kind: 'OFP' as const }
+    const workout = workoutWith([exercise])
+    const marked = setTrainingMark(workout, 'e1', 0, 0, nextTrainingMark(''))
+    expect(marked.exercises[0]!.marks[0]![0]).toBe('✓')
+    expect(nextTrainingMark('✓')).toBe('✗')
+    expect(nextTrainingMark('✗')).toBe('')
+    expect(TrainingEngine.addNextWeekIfComplete(marked).weekCount).toBe(2)
   })
 })

@@ -1685,6 +1685,44 @@ button:disabled {
   color: var(--text-2);
 }
 
+.training__static-value--wrap {
+  padding: 4px 6px;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.training__textarea {
+  display: block;
+  resize: none;
+  overflow: hidden;
+  text-align: left;
+  line-height: 1.25;
+  min-height: 28px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.training__mark {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 30px;
+  font-size: 15px;
+  font-weight: 750;
+  color: var(--text-2);
+}
+
+.training__mark.is-done {
+  color: var(--success);
+}
+
+.training__mark.is-failed {
+  color: var(--danger);
+}
+
 .training-weeks {
   display: flex;
   gap: 6px;
@@ -1816,7 +1854,11 @@ button:disabled {
   text-align: left;
   font-size: 12.5px;
   font-weight: 650;
+  line-height: 1.25;
   color: var(--text);
+  white-space: normal;
+  overflow-wrap: anywhere;
+  word-break: break-word;
   user-select: none;
   -webkit-user-select: none;
 }

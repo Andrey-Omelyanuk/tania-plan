@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { addTask, card, openApp, openMode, openTab } from './helpers'
+import { addTask, card, openApp, openMode, openTab, openUnscheduledTask, quickAdd } from './helpers'
 
 test('быстро добавленная задача остаётся после перезагрузки страницы', async ({ page }) => {
   await openApp(page)
@@ -81,6 +81,29 @@ test('окно времени после «Выполнено» не вызыв�
   await expect(page.getByRole('status')).toHaveText('Задача выполнена')
 })
 
+test('нажатие на кружок подзадачи отмечает её выполненной без открытия карточки', async ({ page }) => {
+  await openApp(page)
+  await quickAdd(page, 'Утро')
+  let sheet = await openUnscheduledTask(page, 'Утро')
+  await sheet.getByRole('button', { name: 'Подзадача' }).click()
+  const input = sheet.getByLabel('Новая подзадача')
+  await input.fill('Душ')
+  await input.press('Enter')
+
+  await sheet.getByRole('button', { name: 'Выполнить: Душ' }).click()
+
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(sheet.getByRole('button', { name: 'Снять отметку: Душ' })).toHaveAttribute('aria-pressed', 'true')
+  await sheet.getByText('Душ', { exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(1)
+  await expect(sheet).toBeVisible()
+
+  await sheet.getByRole('button', { name: 'Снять отметку: Душ' }).click()
+  await expect(sheet.getByRole('button', { name: 'Выполнить: Душ' })).toHaveAttribute('aria-pressed', 'false')
+  sheet = page.getByRole('dialog', { name: 'Утро' })
+  await expect(sheet).toBeVisible()
+})
+
 test('подзадачи, шаблон и применение шаблона на другой день', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Утро', start: '07:00', minutes: 60 })
@@ -91,7 +114,7 @@ test('подзадачи, шаблон и применение шаблона н
   await subtaskInput.fill('Душ')
   await subtaskInput.press('Enter')
 
-  await expect(sheet.getByRole('button', { name: /Душ/ })).toBeVisible()
+  await expect(sheet.locator('.subtasks')).toContainText('Душ')
   await sheet.getByRole('button', { name: 'В шаблон' }).click()
   await page.getByRole('dialog', { name: 'Сохранить как шаблон' }).getByRole('button', { name: 'Сохранить' }).click()
   await sheet.getByRole('button', { name: 'Закрыть' }).click()

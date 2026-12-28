@@ -8,16 +8,27 @@ export const TRAINING_DAYS: ReadonlyArray<readonly [number, string]> = [
   [7, 'Вс'],
 ]
 
+export type TrainingExerciseKind = 'STRENGTH' | 'CARDIO' | 'OFP'
+export const TRAINING_EXERCISE_KINDS: readonly TrainingExerciseKind[] = ['STRENGTH', 'CARDIO', 'OFP']
+export const TRAINING_KIND_LABEL: Record<TrainingExerciseKind, string> = {
+  STRENGTH: 'Обычное',
+  CARDIO: 'Кардио',
+  OFP: 'ОФП',
+}
+
 export interface TrainingExercise {
   readonly id: string
   readonly name: string
+  readonly kind: TrainingExerciseKind
   readonly sets: number
   /** Reference/comment shown in the left part of the row. */
   readonly reference: string
-  /** [week][set] weight in kg per set, kept as typed text. */
+  /** [week][set] weight in kg (or minutes for cardio), kept as typed text. */
   readonly weights: string[][]
-  /** [week][set] repetitions per set, kept as typed text. */
+  /** [week][set] repetitions (or kilometers for cardio), kept as typed text. */
   readonly reps: string[][]
+  /** [week][set] OFP mark: '✓', '✗' or empty. */
+  readonly marks: string[][]
 }
 
 export interface TrainingWorkout {
@@ -30,21 +41,50 @@ export interface TrainingWorkout {
 }
 
 export function newTrainingExercise(id: string, sets = 3): TrainingExercise {
-  return { id, name: '', sets, reference: '', weights: [], reps: [] }
+  return { id, name: '', kind: 'STRENGTH', sets, reference: '', weights: [], reps: [], marks: [] }
 }
 
 export function newTrainingWorkout(args: {
   id: string
   exerciseId: string
   number: number
+  dayOfWeek?: number
 }): TrainingWorkout {
   return {
     id: args.id,
     title: `Тренировка ${args.number}`,
-    dayOfWeek: 1,
+    dayOfWeek: args.dayOfWeek ?? 1,
     exercises: [newTrainingExercise(args.exerciseId)],
     weekCount: 1,
   }
+}
+
+export function setTrainingMark(
+  workout: TrainingWorkout,
+  exerciseId: string,
+  weekIndex: number,
+  setIndex: number,
+  value: string,
+): TrainingWorkout {
+  return {
+    ...workout,
+    exercises: workout.exercises.map((exercise) => {
+      if (exercise.id !== exerciseId) return exercise
+      const matrix = exercise.marks.map((week) => [...week])
+      while (matrix.length <= weekIndex) matrix.push([])
+      const values = [...(matrix[weekIndex] ?? [])]
+      while (values.length <= setIndex) values.push('')
+      values[setIndex] = value
+      matrix[weekIndex] = values
+      return { ...exercise, marks: matrix }
+    }),
+  }
+}
+
+export function nextTrainingMark(current: string): string {
+  if (current === '✓') return '✗'
+  if (current === '✗') return ''
+  return '✓'
 }
 
 export function trainingWeekValue(
@@ -79,13 +119,25 @@ export function setTrainingSetValue(
   }
 }
 
+export function trainingWeekMark(
+  exercise: TrainingExercise,
+  weekIndex: number,
+  setIndex: number,
+): string {
+  return exercise.marks[weekIndex]?.[setIndex] ?? ''
+}
+
 function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
   const active = workout.exercises.filter((exercise) => exercise.sets > 0)
   if (active.length === 0) return false
   return active.every((exercise) => {
     for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
-      if (trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() === '') return false
-      if (trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() === '') return false
+      if (exercise.kind === 'OFP') {
+        if (trainingWeekMark(exercise, weekIndex, setIndex) === '') return false
+      } else {
+        if (trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() === '') return false
+        if (trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() === '') return false
+      }
     }
     return true
   })

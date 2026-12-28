@@ -128,7 +128,7 @@ test('подзадача добавляется одним названием', 
   await input.press('Enter')
 
   await expect(input).toHaveValue('')
-  await expect(sheet.getByRole('button', { name: /Душ/ })).toBeVisible()
+  await expect(sheet.locator('.subtasks')).toContainText('Душ')
   await expect(page.getByRole('dialog', { name: 'Новая подзадача' })).toHaveCount(0)
 })
 

@@ -295,7 +295,6 @@ export function App() {
           defaultDate={date}
           suggestedStart={suggestedStart()}
           onClose={() => setDetailTaskId(null)}
-          onOpenTask={setDetailTaskId}
           onStartTracking={() => repository.startTracking(detailTask.id)}
           onStopTracking={(id) => repository.stopTracking(id)}
           onComplete={() => {
@@ -317,6 +316,7 @@ export function App() {
               }),
             )
           }}
+          onToggleSubtask={(subtaskId, completed) => repository.setTaskCompleted(subtaskId, completed)}
           onSave={(task) => {
             repository.updateTask(task)
             setDetailTaskId(null)

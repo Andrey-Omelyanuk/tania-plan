@@ -27,12 +27,24 @@ async function longPressExercise(page: Page, dialog: Locator, number: number) {
 }
 
 async function renameExercise(page: Page, dialog: Locator, number: number, name: string) {
-  await longPressExercise(page, dialog, number)
-  await page.getByRole('button', { name: 'Изменить текст' }).click()
+  await shortPressExercise(dialog, number)
   const rename = page.getByRole('dialog', { name: 'Изменить текст' })
   await rename.getByLabel('Название упражнения').fill(name)
   await rename.getByRole('button', { name: 'Сохранить' }).click()
   await expect(rename).toBeHidden()
+}
+
+async function shortPressExercise(dialog: Locator, number: number) {
+  await dialog.getByRole('button', { name: new RegExp(`^Упражнение ${number}:`) }).click()
+}
+
+async function changeExerciseKind(page: Page, dialog: Locator, number: number, kind: 'Обычное' | 'Кардио' | 'ОФП') {
+  await longPressExercise(page, dialog, number)
+  await page.getByRole('button', { name: 'Изменить', exact: true }).click()
+  const typeDialog = page.getByRole('dialog', { name: 'Изменить упражнение' })
+  await typeDialog.getByRole('radiogroup', { name: 'Тип упражнения' }).getByRole('radio', { name: kind, exact: true }).click()
+  await typeDialog.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(typeDialog).toBeHidden()
 }
 
 test('тренировочный блок создаётся кнопкой «Создать тренировку»', async ({ page }) => {
@@ -110,18 +122,18 @@ test('у упражнения нет крестика удаления', async (
   await expect(block.getByRole('button', { name: /Удалить упражнение/ })).toHaveCount(0)
 })
 
-test('долгое нажатие на упражнение открывает выбор «Изменить текст» и «Удалить»', async ({ page }) => {
+test('долгое нажатие на упражнение открывает выбор «Изменить» и «Удалить»', async ({ page }) => {
   await openApp(page)
   await createWorkout(page)
   const block = await openWorkout(page)
 
   await longPressExercise(page, block, 1)
 
-  await expect(page.getByRole('button', { name: 'Изменить текст' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Изменить', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Удалить', exact: true })).toBeVisible()
 })
 
-test('«Изменить текст» меняет название упражнения', async ({ page }) => {
+test('короткое нажатие на название упражнения меняет текст', async ({ page }) => {
   await openApp(page)
   await createWorkout(page)
   const block = await openWorkout(page)
@@ -217,6 +229,73 @@ test('в последующей неделе можно скопировать �
   await expect(block.getByLabel('Вес, упражнение 1, подход 2', { exact: true })).toHaveValue('30')
   await expect(block.getByLabel('Вес, упражнение 1, подход 3', { exact: true })).toHaveValue('35')
   await expect(block.getByLabel('Повторы, упражнение 1, подход 1', { exact: true })).toHaveValue('')
+})
+
+test('в меню «Изменить» можно выбрать кардио', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+
+  await changeExerciseKind(page, block, 1, 'Кардио')
+
+  await expect(block.getByLabel('Минуты, упражнение 1, подход 1', { exact: true })).toHaveAttribute('placeholder', 'мин')
+  await expect(block.getByLabel('Километры, упражнение 1, подход 1', { exact: true })).toHaveAttribute('placeholder', 'км')
+  await expect(block.getByLabel('Вес, упражнение 1, подход 1', { exact: true })).toHaveCount(0)
+})
+
+test('для ОФП остаётся одна строка с галочкой или крестиком', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+
+  await changeExerciseKind(page, block, 1, 'ОФП')
+
+  await expect(block.locator('tbody tr')).toHaveCount(1)
+  await expect(block.getByLabel(/Вес, упражнение/)).toHaveCount(0)
+  const mark = block.getByRole('button', { name: 'Отметка, упражнение 1, подход 1' })
+  await expect(mark).toHaveText('—')
+  await mark.click()
+  await expect(mark).toHaveText('✓')
+  await mark.click()
+  await expect(mark).toHaveText('✗')
+  await mark.click()
+  await expect(mark).toHaveText('—')
+})
+
+test('комментарий и название упражнения переносятся и видны целиком', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  const block = await openWorkout(page)
+  const longName = 'Очень длинное название упражнения которое должно перенестись на несколько строк'
+  const longComment = 'Очень длинный комментарий который должен переноситься на несколько строк и быть виден целиком'
+  await renameExercise(page, block, 1, longName)
+
+  const name = block.getByRole('button', { name: `Упражнение 1: ${longName}` })
+  const comment = block.getByLabel('Ориентир упражнения 1', { exact: true })
+  await comment.fill(longComment)
+
+  expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth + 1)).toBe(true)
+  expect(await name.evaluate((element) => element.clientHeight > 30)).toBe(true)
+  await expect(comment).toHaveValue(longComment)
+  expect(await comment.evaluate((element) => element.scrollHeight <= element.clientHeight + 1)).toBe(true)
+})
+
+test('тренировки идут по порядку дней недели', async ({ page }) => {
+  await openApp(page)
+  await createWorkout(page)
+  await page.getByRole('button', { name: 'Добавить тренировку' }).click()
+  const titles = () => page.locator('.training-card__title').allTextContents()
+  await expect.poll(titles).toEqual(['Тренировка 1', 'Тренировка 2'])
+
+  let block = await openWorkout(page, 'Тренировка 1')
+  await block.getByLabel('День недели', { exact: true }).selectOption({ label: 'Ср' })
+  await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await expect.poll(titles).toEqual(['Тренировка 2', 'Тренировка 1'])
+
+  block = await openWorkout(page, 'Тренировка 2')
+  await block.getByLabel('День недели', { exact: true }).selectOption({ label: 'Ср' })
+  await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await expect.poll(titles).toEqual(['Тренировка 1', 'Тренировка 2'])
 })
 
 test('можно добавить несколько тренировок и удалить тренировку', async ({ page }) => {

@@ -136,6 +136,16 @@ describe('PlannerRepository', () => {
     expect(repo.data.tasks.filter((t) => t.parentId === parentId).map((t) => t.id)).toEqual(['a', 'b'])
   })
 
+  test('отметка подзадачи ставится и снимается', () => {
+    const repo = repository()
+    repo.addTask(makeTask({ id: 't', title: 'Душ' }))
+
+    repo.setTaskCompleted('t', true)
+    expect(repo.data.tasks[0]!.completed).toBe(true)
+    repo.setTaskCompleted('t', false)
+    expect(repo.data.tasks[0]!.completed).toBe(false)
+  })
+
   test('время трекинга фиксируется после остановки и суммируется при повторном запуске', () => {
     let now = at(9, 0)
     const repo = repository(new MemoryStorage(), () => now)
@@ -174,10 +184,12 @@ describe('PlannerRepository', () => {
         {
           id: 'e',
           name: 'Присед',
+          kind: 'STRENGTH' as const,
           sets: 4,
           reference: 'Спина ровно',
           weights: [['20']],
           reps: [['8']],
+          marks: [],
         },
       ],
       weekCount: 1,

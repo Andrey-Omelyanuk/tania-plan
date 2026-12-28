@@ -64,10 +64,12 @@ function sampleData(now: number): PlannerData {
           {
             id: 'e',
             name: 'Присед',
+            kind: 'STRENGTH',
             sets: 3,
             reference: 'Спина ровно',
             weights: [['20', '25', '']],
             reps: [['8', '6', '']],
+            marks: [],
           },
         ],
         weekCount: 1,

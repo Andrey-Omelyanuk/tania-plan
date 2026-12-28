@@ -186,6 +186,15 @@ export class PlannerRepository {
     })
   }
 
+  setTaskCompleted(taskId: string, completed: boolean): void {
+    this.persist({
+      ...this.current,
+      tasks: this.current.tasks.map((task) =>
+        task.id === taskId ? { ...task, completed, notDone: false } : task,
+      ),
+    })
+  }
+
   rollOverTo(today: LocalDate): void {
     const result = RolloverEngine.rollOverTo(this.current.tasks, today)
     if (result.movedTaskIds.size > 0) this.persist({ ...this.current, tasks: result.tasks })

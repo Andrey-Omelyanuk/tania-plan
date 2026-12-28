@@ -8,6 +8,7 @@ import {
   HORIZONS,
   IMPORTANCES,
   REPEAT_FREQUENCIES,
+  TRAINING_EXERCISE_KINDS,
   parseLocalDate,
   type DayMood,
   type DayMoodEntry,
@@ -28,6 +29,7 @@ import {
   type TimeSource,
   type TrackingSession,
   type TrainingExercise,
+  type TrainingExerciseKind,
   type TrainingWorkout,
 } from '../domain'
 import type { PlannerData } from './plannerData'
@@ -197,10 +199,12 @@ function readExercise(value: unknown): TrainingExercise | null {
   return {
     id: value.id,
     name: typeof value.name === 'string' ? value.name : '',
+    kind: oneOf<TrainingExerciseKind>(value.kind, TRAINING_EXERCISE_KINDS, 'STRENGTH'),
     sets: sets !== null && sets >= 0 ? sets : 0,
     reference: typeof value.reference === 'string' ? value.reference : '',
     weights: readStringMatrix(value.weights),
     reps: readStringMatrix(value.reps),
+    marks: readStringMatrix(value.marks),
   }
 }
 

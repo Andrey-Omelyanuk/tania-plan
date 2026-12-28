@@ -33,12 +33,12 @@ export function TaskDetailSheet({
   defaultDate,
   suggestedStart,
   onClose,
-  onOpenTask,
   onStartTracking,
   onStopTracking,
   onComplete,
   onMarkNotDone,
   onAddSubtask,
+  onToggleSubtask,
   onSave,
   onSaveTemplate,
   onDelete,
@@ -49,12 +49,12 @@ export function TaskDetailSheet({
   defaultDate: LocalDate
   suggestedStart: number
   onClose: () => void
-  onOpenTask: (taskId: string) => void
   onStartTracking: () => void
   onStopTracking: (sessionId: string) => void
   onComplete: () => void
   onMarkNotDone: () => void
   onAddSubtask: (title: string) => void
+  onToggleSubtask: (taskId: string, completed: boolean) => void
   onSave: (task: Task) => void
   onSaveTemplate: () => void
   onDelete: () => void
@@ -236,7 +236,13 @@ export function TaskDetailSheet({
       {isParent && (
         <section className="subtasks">
           <div className="section-title">Подзадачи</div>
-          <SubtaskList parentId={task.id} depth={0} tree={tree} percentOf={(id) => progress.percent(id)} onOpenTask={onOpenTask} />
+          <SubtaskList
+            parentId={task.id}
+            depth={0}
+            tree={tree}
+            percentOf={(id) => progress.percent(id)}
+            onToggleSubtask={onToggleSubtask}
+          />
         </section>
       )}
 
@@ -330,28 +336,44 @@ function SubtaskList({
   depth,
   tree,
   percentOf,
-  onOpenTask,
+  onToggleSubtask,
 }: {
   parentId: string
   depth: number
   tree: TaskTree
   percentOf: (taskId: string) => number
-  onOpenTask: (taskId: string) => void
+  onToggleSubtask: (taskId: string, completed: boolean) => void
 }) {
   return (
     <>
       {tree.childrenOf(parentId).map((child) => (
         <div key={child.id}>
-          <button className="subtask" style={{ paddingLeft: 8 + depth * 18 }} onClick={() => onOpenTask(child.id)}>
-            <span className={child.completed ? 'subtask__check is-done' : 'subtask__check'} aria-hidden="true">
+          <div className="subtask" style={{ paddingLeft: 8 + depth * 18 }}>
+            <button
+              type="button"
+              className={child.completed ? 'subtask__check is-done' : 'subtask__check'}
+              aria-label={
+                child.completed
+                  ? `Снять отметку: ${child.title || 'Без названия'}`
+                  : `Выполнить: ${child.title || 'Без названия'}`
+              }
+              aria-pressed={child.completed}
+              onClick={() => onToggleSubtask(child.id, !child.completed)}
+            >
               {child.completed && <Check size={14} />}
-            </span>
+            </button>
             <span className={child.completed || child.notDone ? 'subtask__title is-done' : 'subtask__title'}>
-              {child.title}
+              {child.title || 'Без названия'}
             </span>
             <span className="subtask__percent">{child.notDone ? 'не выполнена' : `${percentOf(child.id)}%`}</span>
-          </button>
-          <SubtaskList parentId={child.id} depth={depth + 1} tree={tree} percentOf={percentOf} onOpenTask={onOpenTask} />
+          </div>
+          <SubtaskList
+            parentId={child.id}
+            depth={depth + 1}
+            tree={tree}
+            percentOf={percentOf}
+            onToggleSubtask={onToggleSubtask}
+          />
         </div>
       ))}
     </>
