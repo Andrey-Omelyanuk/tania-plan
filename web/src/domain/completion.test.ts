@@ -26,8 +26,8 @@ function single<T>(items: readonly T[]): T {
 describe('CompletionTest', () => {
   const date = localDate(2026, 11, 9)
 
-  test('если у задачи нет трекинга, при отметке «выполнено» приложение запрашивает затраченное время', () => {
-    const task = scheduleTask(makeTask({ id: 't', title: 'Задача' }), date, minuteOfDay(9, 0), 60)
+  test('если у задачи нет трекинга и времени, при отметке «выполнено» приложение запрашивает затраченное время', () => {
+    const task = makeTask({ id: 't', title: 'Задача' })
 
     const outcome = CompletionEngine.complete({
       taskId: 't',
@@ -39,6 +39,31 @@ describe('CompletionTest', () => {
     })
 
     expect(outcome.type).toBe('NeedsManualTime')
+  })
+
+  test('у задачи со временем и датой выполнение не спрашивает затраченное время и засчитывает план', () => {
+    const task = scheduleTask(
+      makeTask({ id: 't', title: 'Задача', importance: 'IMPORTANT' }),
+      date,
+      minuteOfDay(9, 0),
+      60,
+    )
+
+    const outcome = CompletionEngine.complete({
+      taskId: 't',
+      tasks: [task],
+      entries: [],
+      manualMinutes: null,
+      today: date,
+      entryId: 'e',
+    })
+
+    const completed = expectCompleted(outcome)
+    expect(single(completed.tasks).completed).toBe(true)
+    const entry = single(completed.entries)
+    expect(entry.minutes).toBe(60)
+    expect(entry.source).toBe('MANUAL')
+    expect(PointsEngine.pointsFor(entry, task)).toBe(120)
   })
 
   test('без указания времени задача не отмечается выполненной', () => {

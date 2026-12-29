@@ -1,5 +1,5 @@
 import type { LocalDate } from './dates'
-import type { Task, TimeEntry } from './model'
+import { isScheduled, type Task, type TimeEntry } from './model'
 import { TaskTree } from './taskTree'
 
 export type CompletionOutcome =
@@ -22,17 +22,21 @@ export const CompletionEngine = {
     if (task.completed) return { type: 'Completed', tasks: [...tasks], entries: [...entries] }
 
     const hasTrackedTime = entries.some((e) => e.taskId === taskId && e.minutes > 0)
-    if (!hasTrackedTime && manualMinutes === null) return { type: 'NeedsManualTime' }
-    if (!hasTrackedTime && manualMinutes !== null && manualMinutes <= 0) {
+    // A task already placed on the day grid knows its planned duration, so completing it
+    // should not ask for the same time again. Tracked tasks keep their tracked entries only.
+    const scheduledMinutes = !hasTrackedTime && isScheduled(task) ? task.durationMinutes : null
+    const minutesToUse = manualMinutes ?? scheduledMinutes
+    if (!hasTrackedTime && minutesToUse === null) return { type: 'NeedsManualTime' }
+    if (!hasTrackedTime && minutesToUse !== null && minutesToUse <= 0) {
       return { type: 'Rejected', reason: 'Укажите затраченное время' }
     }
 
     const newEntry: TimeEntry | null =
-      manualMinutes !== null && manualMinutes > 0
+      minutesToUse !== null && minutesToUse > 0
         ? {
             id: entryId,
             taskId,
-            minutes: manualMinutes,
+            minutes: minutesToUse,
             date: task.scheduledDate ?? today,
             source: 'MANUAL',
           }

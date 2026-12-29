@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react'
 import { StatisticsEngine, type LocalDate, type PeriodType } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, EmptyState, ProgressBar, Segmented, StatCard } from '../components'
+import { DateNav, ProgressBar, Segmented, StatCard } from '../components'
 import { PERIOD_LABEL, formatMinutes, formatPoints, periodLabel, shiftDate } from '../format'
+import { FamilyModule } from '../family/FamilyModule'
 import { ProgressDiary, type DiaryFields } from './ProgressDiary'
 import { TrainingScreen } from './TrainingScreen'
 
@@ -83,9 +84,7 @@ export function StatsScreen({
           onStartWorkoutTraining={onStartWorkoutTraining}
         />
       )}
-      {section === 'FAMILY' && (
-        <EmptyState title="Семейное" text="Здесь появится семейный раздел." />
-      )}
+      {section === 'FAMILY' && <FamilyModule />}
       {section === 'STATS' && (
         <>
           <div className="stats" data-testid="stats">
@@ -99,6 +98,30 @@ export function StatsScreen({
             <ProgressBar percent={ratio} label="Факт от плана" />
             <div className="panel__text">
               Факт {formatMinutes(stats.actualMinutes)} из плана {formatMinutes(stats.plannedMinutes)}
+            </div>
+          </section>
+          <section className="panel stats-explainer" data-testid="stats-explainer">
+            <div className="panel__title">Что означают показатели</div>
+            <div className="panel__text">
+              <p>
+                <strong>Баллы</strong> — время по задаче, умноженное на важность: важная задача даёт ×2,
+                обычная и ЗОЖ — ×1, неважная — ×0,5.
+              </p>
+              <p>
+                <strong>Выполнено</strong> — сколько листовых задач периода отмечено выполненными из всех
+                задач этого периода.
+              </p>
+              <p>
+                <strong>План</strong> — суммарная длительность задач, запланированных на период.
+              </p>
+              <p>
+                <strong>Факт</strong> — время, реально записанное трекингом или вручную за период. Задачи с
+                отметкой «не выполнена» в баллы и факт не входят.
+              </p>
+              <p>
+                <strong>Факт от плана</strong> — процент выполнения по времени: сколько фактических минут
+                приходится на запланированные (не больше 100%).
+              </p>
             </div>
           </section>
         </>

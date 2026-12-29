@@ -20,7 +20,7 @@ import {
 import type { PlannerData } from '../../data/plannerData'
 import { Field, ProgressBar, QuickAdd, Segmented, Sheet, TaskMarks } from '../components'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, formatMinutes, fullDate, parseTime } from '../format'
-import { Check, ChevronRight, Copy, Play, Stop, Subtask, Trash } from '../icons'
+import { Check, ChevronRight, Copy, Edit, Play, Stop, Subtask, Trash } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -61,6 +61,10 @@ export function TaskDetailSheet({
 }) {
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [addingSubtask, setAddingSubtask] = useState(false)
+  const scheduledOnGrid = isScheduled(task)
+  // A task already placed on the day grid opens as a compact action card:
+  // its date/time fields stay hidden until "Изменить" is pressed.
+  const [editing, setEditing] = useState(!scheduledOnGrid)
   const [title, setTitle] = useState(task.title)
   const [importance, setImportance] = useState<Importance>(task.importance)
   const [horizon, setHorizon] = useState<Horizon>(task.horizon)
@@ -121,105 +125,130 @@ export function TaskDetailSheet({
         </div>
       )}
 
-      <form
-        className="form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          save()
-        }}
-      >
-        <Field label="Название">
-          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
-        </Field>
+      {editing ? (
+        <form
+          className="form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            save()
+          }}
+        >
+          <Field label="Название">
+            <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} />
+          </Field>
 
-        <div className="field">
-          <span className="field__label">Важность</span>
-          <Segmented
-            label="Важность"
-            options={IMPORTANCES.map((i) => [i, IMPORTANCE_LABEL[i]] as const)}
-            value={importance}
-            onChange={setImportance}
-          />
-        </div>
+          <div className="field">
+            <span className="field__label">Важность</span>
+            <Segmented
+              label="Важность"
+              options={IMPORTANCES.map((i) => [i, IMPORTANCE_LABEL[i]] as const)}
+              value={importance}
+              onChange={setImportance}
+            />
+          </div>
 
-        <div className="field">
-          <span className="field__label">Горизонт</span>
-          <Segmented
-            label="Горизонт"
-            options={HORIZONS.map((h) => [h, HORIZON_LABEL[h]] as const)}
-            value={horizon}
-            onChange={setHorizon}
-          />
-        </div>
+          <div className="field">
+            <span className="field__label">Горизонт</span>
+            <Segmented
+              label="Горизонт"
+              options={HORIZONS.map((h) => [h, HORIZON_LABEL[h]] as const)}
+              value={horizon}
+              onChange={setHorizon}
+            />
+          </div>
 
-        <Field label="Срок">
-          <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
-        </Field>
+          <Field label="Срок">
+            <input className="input" type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </Field>
 
-        <label className="switch">
-          <span>Поставить в день на время</span>
-          <input type="checkbox" role="switch" checked={scheduled} onChange={(e) => setScheduled(e.target.checked)} />
-          <span className="switch__track" aria-hidden="true" />
-        </label>
+          <label className="switch">
+            <span>Поставить в день на время</span>
+            <input type="checkbox" role="switch" checked={scheduled} onChange={(e) => setScheduled(e.target.checked)} />
+            <span className="switch__track" aria-hidden="true" />
+          </label>
 
-        {scheduled && (
-          <>
-            <Field label="Дата">
-              <input
-                className="input"
-                type="date"
-                aria-label="Дата в сетке"
-                value={scheduledDate}
-                onChange={(e) => setScheduledDate(e.target.value)}
-              />
-            </Field>
-            <div className="row-fields">
-              <Field label="Начало">
-                <input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
-              </Field>
-              <Field label="Минут">
+          {scheduled && (
+            <>
+              <Field label="Дата">
                 <input
                   className="input"
-                  inputMode="numeric"
-                  value={duration}
-                  onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))}
+                  type="date"
+                  aria-label="Дата в сетке"
+                  value={scheduledDate}
+                  onChange={(e) => setScheduledDate(e.target.value)}
                 />
               </Field>
-            </div>
-            <div className="chips">
-              {QUICK_DURATIONS.map((m) => (
-                <button
-                  type="button"
-                  key={m}
-                  className={String(m) === duration ? 'chip is-active' : 'chip'}
-                  onClick={() => setDuration(String(m))}
-                >
-                  {m < 60 ? `${m} мин` : m % 60 === 0 ? `${m / 60} ч` : `${Math.floor(m / 60)} ч ${m % 60}`}
-                </button>
-              ))}
-            </div>
-          </>
-        )}
+              <div className="row-fields">
+                <Field label="Начало">
+                  <input className="input" type="time" value={start} onChange={(e) => setStart(e.target.value)} />
+                </Field>
+                <Field label="Минут">
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    value={duration}
+                    onChange={(e) => setDuration(e.target.value.replace(/[^\d]/g, ''))}
+                  />
+                </Field>
+              </div>
+              <div className="chips">
+                {QUICK_DURATIONS.map((m) => (
+                  <button
+                    type="button"
+                    key={m}
+                    className={String(m) === duration ? 'chip is-active' : 'chip'}
+                    onClick={() => setDuration(String(m))}
+                  >
+                    {m < 60 ? `${m} мин` : m % 60 === 0 ? `${m / 60} ч` : `${Math.floor(m / 60)} ч ${m % 60}`}
+                  </button>
+                ))}
+              </div>
+            </>
+          )}
 
-        {error && (
-          <div className="form__error" role="alert">
-            {error}
+          {error && (
+            <div className="form__error" role="alert">
+              {error}
+            </div>
+          )}
+
+          <div className="button-row">
+            {scheduledOnGrid && (
+              <button type="button" className="button" onClick={() => setEditing(false)}>
+                Отмена
+              </button>
+            )}
+            <button type="submit" className="button button--primary">
+              Сохранить
+            </button>
           </div>
-        )}
-
-        <button type="submit" className="button button--primary button--wide">
-          Сохранить
-        </button>
-      </form>
+        </form>
+      ) : (
+        <div className="detail__compact-actions">
+          {open && (
+            <>
+              <button type="button" className="button button--success" onClick={onComplete}>
+                <Check size={18} /> Выполнено
+              </button>
+              <button type="button" className="button" onClick={onMarkNotDone}>
+                Не выполнена
+              </button>
+            </>
+          )}
+          <button type="button" className="button button--primary" onClick={() => setEditing(true)}>
+            <Edit size={18} /> Изменить
+          </button>
+        </div>
+      )}
 
       <div className="detail__actions">
-        <button className="text-button" onClick={() => setAddingSubtask((open) => !open)}>
+        <button type="button" className="text-button" onClick={() => setAddingSubtask((open) => !open)}>
           <Subtask size={18} /> Подзадача
         </button>
-        <button className="text-button" onClick={onSaveTemplate}>
+        <button type="button" className="text-button" onClick={onSaveTemplate}>
           <Copy size={18} /> В шаблон
         </button>
-        <button className="text-button text-button--danger" onClick={() => setConfirmDelete(true)}>
+        <button type="button" className="text-button text-button--danger" onClick={() => setConfirmDelete(true)}>
           <Trash size={18} /> Удалить
         </button>
       </div>
@@ -244,17 +273,6 @@ export function TaskDetailSheet({
             onToggleSubtask={onToggleSubtask}
           />
         </section>
-      )}
-
-      {open && isScheduled(task) && (
-        <div className="button-row">
-          <button className="button button--success" onClick={onComplete}>
-            <Check size={18} /> Выполнено
-          </button>
-          <button className="button" onClick={onMarkNotDone}>
-            Не выполнена
-          </button>
-        </div>
       )}
 
       {session ? (

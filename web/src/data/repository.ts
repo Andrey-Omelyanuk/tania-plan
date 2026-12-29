@@ -1,20 +1,32 @@
 import {
   CompletionEngine,
+  FamilyEngine,
   RecurrenceEngine,
   RolloverEngine,
   TaskBatch,
   TaskTree,
   TemplateEngine,
   TrackingEngine,
+  completeHealthEvent as finishHealthEvent,
+  completePetVaccination as finishPetVaccination,
   dateOf,
   isActive,
   moveTask,
   systemTimeZone,
+  type BlogGoal,
+  type BlogPost,
+  type BudgetItem,
+  type Chore,
   type CompletionOutcome,
   type DayMood,
+  type FamilyEvent,
+  type HealthEvent,
   type LocalDate,
+  type PetVaccination,
   type PlannerSettings,
+  type RelationshipCheckin,
   type ScheduleRule,
+  type ShoppingItem,
   type Task,
   type TimeEntry,
   type TimeZone,
@@ -333,6 +345,182 @@ export class PlannerRepository {
     this.persist({
       ...this.current,
       dayOverrides: this.current.dayOverrides.filter((o) => o.date !== date),
+    })
+  }
+
+  saveBlogPost(post: BlogPost): void {
+    const exists = this.current.blogPosts.some((item) => item.id === post.id)
+    const blogPosts = exists
+      ? this.current.blogPosts.map((item) => (item.id === post.id ? post : item))
+      : [...this.current.blogPosts, post]
+    this.persist({ ...this.current, blogPosts })
+  }
+
+  deleteBlogPost(postId: string): void {
+    this.persist({
+      ...this.current,
+      blogPosts: this.current.blogPosts.filter((item) => item.id !== postId),
+    })
+  }
+
+  saveBlogGoal(goal: BlogGoal): void {
+    const rest = this.current.blogGoals.filter(
+      (item) => item.id !== goal.id && item.period !== goal.period,
+    )
+    this.persist({ ...this.current, blogGoals: [...rest, goal] })
+  }
+
+  deleteBlogGoal(goalId: string): void {
+    this.persist({
+      ...this.current,
+      blogGoals: this.current.blogGoals.filter((item) => item.id !== goalId),
+    })
+  }
+
+  saveBudgetItem(item: BudgetItem): void {
+    const exists = this.current.budgetItems.some((entry) => entry.id === item.id)
+    const budgetItems = exists
+      ? this.current.budgetItems.map((entry) => (entry.id === item.id ? item : entry))
+      : [...this.current.budgetItems, item]
+    this.persist({ ...this.current, budgetItems })
+  }
+
+  deleteBudgetItem(itemId: string): void {
+    this.persist({
+      ...this.current,
+      budgetItems: this.current.budgetItems.filter((item) => item.id !== itemId),
+    })
+  }
+
+  saveHealthEvent(event: HealthEvent): void {
+    const exists = this.current.healthEvents.some((item) => item.id === event.id)
+    const healthEvents = exists
+      ? this.current.healthEvents.map((item) => (item.id === event.id ? event : item))
+      : [...this.current.healthEvents, event]
+    this.persist({ ...this.current, healthEvents })
+  }
+
+  deleteHealthEvent(eventId: string): void {
+    this.persist({
+      ...this.current,
+      healthEvents: this.current.healthEvents.filter((item) => item.id !== eventId),
+    })
+  }
+
+  completeHealthEvent(eventId: string): void {
+    const event = this.current.healthEvents.find((item) => item.id === eventId)
+    if (!event || event.status === 'DONE') return
+    const result = finishHealthEvent(event, this.today(), this.idFactory())
+    const healthEvents = [
+      ...this.current.healthEvents.filter((item) => item.id !== eventId),
+      result.done,
+      ...(result.next ? [result.next] : []),
+    ]
+    this.persist({ ...this.current, healthEvents })
+  }
+
+  savePetVaccination(vaccination: PetVaccination): void {
+    const exists = this.current.petVaccinations.some((item) => item.id === vaccination.id)
+    const petVaccinations = exists
+      ? this.current.petVaccinations.map((item) => (item.id === vaccination.id ? vaccination : item))
+      : [...this.current.petVaccinations, vaccination]
+    this.persist({ ...this.current, petVaccinations })
+  }
+
+  deletePetVaccination(vaccinationId: string): void {
+    this.persist({
+      ...this.current,
+      petVaccinations: this.current.petVaccinations.filter((item) => item.id !== vaccinationId),
+    })
+  }
+
+  completePetVaccination(vaccinationId: string): void {
+    const vaccination = this.current.petVaccinations.find((item) => item.id === vaccinationId)
+    if (!vaccination) return
+    const updated = finishPetVaccination(vaccination, this.today())
+    this.persist({
+      ...this.current,
+      petVaccinations: this.current.petVaccinations.map((item) =>
+        item.id === vaccinationId ? updated : item,
+      ),
+    })
+  }
+
+  saveRelationshipCheckin(checkin: RelationshipCheckin): void {
+    // One check-in per date: saving the same date updates the existing entry.
+    const rest = this.current.relationshipCheckins.filter(
+      (item) => item.id !== checkin.id && item.date !== checkin.date,
+    )
+    const relationshipCheckins = [...rest, checkin].sort((a, b) => a.date.localeCompare(b.date))
+    this.persist({ ...this.current, relationshipCheckins })
+  }
+
+  deleteRelationshipCheckin(checkinId: string): void {
+    this.persist({
+      ...this.current,
+      relationshipCheckins: this.current.relationshipCheckins.filter((item) => item.id !== checkinId),
+    })
+  }
+
+  saveChore(chore: Chore): void {
+    const exists = this.current.chores.some((item) => item.id === chore.id)
+    const chores = exists
+      ? this.current.chores.map((item) => (item.id === chore.id ? chore : item))
+      : [...this.current.chores, chore]
+    this.persist({ ...this.current, chores })
+  }
+
+  deleteChore(choreId: string): void {
+    this.persist({
+      ...this.current,
+      chores: this.current.chores.filter((item) => item.id !== choreId),
+    })
+  }
+
+  completeChore(choreId: string): void {
+    const chore = this.current.chores.find((item) => item.id === choreId)
+    if (!chore || chore.status === 'DONE') return
+    const result = FamilyEngine.completeChore(
+      chore,
+      this.today(),
+      this.idFactory(),
+      this.current.chores.map((item) => item.assignee),
+    )
+    const chores = [
+      ...this.current.chores.filter((item) => item.id !== choreId),
+      result.done,
+      ...(result.next ? [result.next] : []),
+    ]
+    this.persist({ ...this.current, chores })
+  }
+
+  saveShoppingItem(item: ShoppingItem): void {
+    const exists = this.current.shoppingItems.some((entry) => entry.id === item.id)
+    const shoppingItems = exists
+      ? this.current.shoppingItems.map((entry) => (entry.id === item.id ? item : entry))
+      : [...this.current.shoppingItems, item]
+    this.persist({ ...this.current, shoppingItems })
+  }
+
+  deleteShoppingItem(itemId: string): void {
+    this.persist({
+      ...this.current,
+      shoppingItems: this.current.shoppingItems.filter((item) => item.id !== itemId),
+    })
+  }
+
+  saveFamilyEvent(event: FamilyEvent): void {
+    const exists = this.current.familyEvents.some((item) => item.id === event.id)
+    const familyEvents = exists
+      ? this.current.familyEvents.map((item) => (item.id === event.id ? event : item))
+      : [...this.current.familyEvents, event]
+    this.persist({ ...this.current, familyEvents })
+  }
+
+  deleteFamilyEvent(eventId: string): void {
+    this.persist({
+      ...this.current,
+      familyEvents: this.current.familyEvents.filter((item) => item.id !== eventId),
     })
   }
 

@@ -88,9 +88,7 @@ test('кольцо вокруг значка показывает процент
   await addTask(page, { title: 'Отчёт', start: '10:00', minutes: 60 })
   await card(page, 'Звонок').click()
   await page.getByRole('button', { name: 'Выполнено' }).click()
-  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
-  await ask.getByLabel('Минут').fill('20')
-  await ask.getByRole('button', { name: 'Выполнено' }).click()
+  await expect(page.getByRole('dialog', { name: 'Сколько времени заняло?' })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await openDayTiles(page)
 

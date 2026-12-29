@@ -39,7 +39,8 @@ test('раздел «Семейное» открывается', async ({ page }
   await openTab(page, 'Режим')
   await page.getByRole('radio', { name: 'Семейное', exact: true }).click()
 
-  await expect(page.locator('.empty__title')).toHaveText('Семейное')
+  await expect(page.getByRole('heading', { name: 'Семья' })).toBeVisible()
+  await expect(page.getByRole('tablist', { name: 'Разделы семьи' })).toBeVisible()
 })
 
 test('раздел «Статистика» показывает статистику', async ({ page }) => {
@@ -49,4 +50,18 @@ test('раздел «Статистика» показывает статист�
 
   await expect(page.getByTestId('stats')).toBeVisible()
   await expect(page.getByRole('radiogroup', { name: 'Период' })).toBeVisible()
+})
+
+test('внизу статистики есть пояснение баллов, плана и факта', async ({ page }) => {
+  await openApp(page)
+  await openTab(page, 'Режим')
+  await page.getByRole('radio', { name: 'Статистика', exact: true }).click()
+
+  const explainer = page.getByTestId('stats-explainer')
+  await expect(explainer).toBeVisible()
+  await expect(explainer).toContainText('Баллы')
+  await expect(explainer).toContainText('План')
+  await expect(explainer).toContainText('Факт')
+  await expect(explainer).toContainText('×2')
+  await expect(explainer).toContainText('×0,5')
 })

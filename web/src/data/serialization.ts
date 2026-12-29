@@ -2,25 +2,50 @@
 // Unknown keys are ignored and missing ones get defaults, so a file saved by an older or newer
 // version of the app still loads.
 import {
+  BLOG_GOAL_PERIODS,
+  BLOG_POST_STATUSES,
+  BUDGET_CATEGORIES,
+  BUDGET_ITEM_TYPES,
   DAY_MOODS,
   DAY_VIEWS,
   DEFAULT_SETTINGS,
+  FAMILY_REMINDERS,
+  HEALTH_EVENT_TYPES,
+  HEALTH_STATUSES,
   HORIZONS,
   IMPORTANCES,
+  RECURRENCE_KINDS,
   REPEAT_FREQUENCIES,
   TRAINING_EXERCISE_KINDS,
   parseLocalDate,
+  type BlogGoal,
+  type BlogGoalPeriod,
+  type BlogPost,
+  type BlogPostStatus,
+  type BudgetCategory,
+  type BudgetItem,
+  type BudgetItemType,
+  type Chore,
   type DayMood,
   type DayMoodEntry,
   type DayOverride,
   type DayView,
   type DiaryEntry,
+  type FamilyEvent,
+  type FamilyReminder,
+  type HealthEvent,
+  type HealthEventType,
+  type HealthStatus,
   type Horizon,
   type Importance,
+  type PetVaccination,
   type PlannerSettings,
   type ProgressMode,
+  type RecurrenceKind,
+  type RelationshipCheckin,
   type RepeatFrequency,
   type ScheduleRule,
+  type ShoppingItem,
   type Task,
   type TaskTemplate,
   type TemplateItem,
@@ -61,6 +86,15 @@ export function deserialize(text: string): PlannerData {
     workouts: list(raw.workouts).flatMap((w) => optional(readWorkout(w))),
     settings: readSettings(raw.settings),
     dayOverrides: list(raw.dayOverrides).flatMap((o) => optional(readOverride(o))),
+    blogPosts: list(raw.blogPosts).flatMap((p) => optional(readBlogPost(p))),
+    blogGoals: list(raw.blogGoals).flatMap((g) => optional(readBlogGoal(g))),
+    budgetItems: list(raw.budgetItems).flatMap((i) => optional(readBudgetItem(i))),
+    healthEvents: list(raw.healthEvents).flatMap((e) => optional(readHealthEvent(e))),
+    petVaccinations: list(raw.petVaccinations).flatMap((v) => optional(readPetVaccination(v))),
+    relationshipCheckins: list(raw.relationshipCheckins).flatMap((c) => optional(readRelationshipCheckin(c))),
+    chores: list(raw.chores).flatMap((c) => optional(readChore(c))),
+    shoppingItems: list(raw.shoppingItems).flatMap((i) => optional(readShoppingItem(i))),
+    familyEvents: list(raw.familyEvents).flatMap((e) => optional(readFamilyEvent(e))),
   }
 }
 
@@ -224,6 +258,131 @@ function readOverride(value: unknown): DayOverride | null {
   const date = parseLocalDate(str(value.date))
   if (date === null) return null
   return { date, wakeMinute: int(value.wakeMinute), sleepMinute: int(value.sleepMinute) }
+}
+
+function readBlogPost(value: unknown): BlogPost | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  return {
+    id: value.id,
+    title: value.title,
+    status: oneOf<BlogPostStatus>(value.status, BLOG_POST_STATUSES, 'IDEA'),
+    tags: stringList(value.tags),
+    deadline: parseLocalDate(str(value.deadline)),
+    publishedAt: parseLocalDate(str(value.publishedAt)),
+    wordCount: nonNegativeInt(value.wordCount) ?? 0,
+    url: typeof value.url === 'string' ? value.url : '',
+    views: nonNegativeInt(value.views) ?? 0,
+    readRate: Math.min(nonNegativeInt(value.readRate) ?? 0, 100),
+  }
+}
+
+function readBlogGoal(value: unknown): BlogGoal | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  return {
+    id: value.id,
+    period: oneOf<BlogGoalPeriod>(value.period, BLOG_GOAL_PERIODS, 'WEEK'),
+    target: nonNegativeInt(value.target) ?? 0,
+  }
+}
+
+function readBudgetItem(value: unknown): BudgetItem | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  return {
+    id: value.id,
+    category: oneOf<BudgetCategory>(value.category, BUDGET_CATEGORIES, 'OTHER'),
+    title: typeof value.title === 'string' ? value.title : '',
+    planned: nonNegativeInt(value.planned) ?? 0,
+    actual: nonNegativeInt(value.actual) ?? 0,
+    date,
+    type: oneOf<BudgetItemType>(value.type, BUDGET_ITEM_TYPES, 'EXPENSE'),
+  }
+}
+
+function readHealthEvent(value: unknown): HealthEvent | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const dueDate = parseLocalDate(str(value.dueDate))
+  if (dueDate === null) return null
+  return {
+    id: value.id,
+    subject: typeof value.subject === 'string' ? value.subject : '',
+    type: oneOf<HealthEventType>(value.type, HEALTH_EVENT_TYPES, 'OTHER'),
+    dueDate,
+    recurrence: oneOf<RecurrenceKind>(value.recurrence, RECURRENCE_KINDS, 'NONE'),
+    status: oneOf<HealthStatus>(value.status, HEALTH_STATUSES, 'PLANNED'),
+    notes: typeof value.notes === 'string' ? value.notes : '',
+  }
+}
+
+function readPetVaccination(value: unknown): PetVaccination | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const dueDate = parseLocalDate(str(value.dueDate))
+  if (dueDate === null) return null
+  return {
+    id: value.id,
+    pet: typeof value.pet === 'string' ? value.pet : '',
+    vaccine: typeof value.vaccine === 'string' ? value.vaccine : '',
+    dueDate,
+    doneDate: parseLocalDate(str(value.doneDate)),
+    nextDue: parseLocalDate(str(value.nextDue)),
+  }
+}
+
+function readRelationshipCheckin(value: unknown): RelationshipCheckin | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  const mood = int(value.mood)
+  return {
+    id: value.id,
+    date,
+    mood: mood !== null && mood >= 1 && mood <= 5 ? mood : 3,
+    gratitude: typeof value.gratitude === 'string' ? value.gratitude : '',
+    improvement: typeof value.improvement === 'string' ? value.improvement : '',
+    plan: typeof value.plan === 'string' ? value.plan : '',
+    rituals: stringList(value.rituals),
+  }
+}
+
+function readChore(value: unknown): Chore | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  return {
+    id: value.id,
+    title: typeof value.title === 'string' ? value.title : '',
+    assignee: typeof value.assignee === 'string' ? value.assignee : '',
+    due: parseLocalDate(str(value.due)),
+    recurrence: oneOf<RecurrenceKind>(value.recurrence, RECURRENCE_KINDS, 'NONE'),
+    status: oneOf(value.status, ['TODO', 'DONE'] as const, 'TODO'),
+  }
+}
+
+function readShoppingItem(value: unknown): ShoppingItem | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  return { id: value.id, title: value.title, done: value.done === true }
+}
+
+function readFamilyEvent(value: unknown): FamilyEvent | null {
+  if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  const date = parseLocalDate(str(value.date))
+  if (date === null) return null
+  return {
+    id: value.id,
+    title: value.title,
+    date,
+    time: typeof value.time === 'string' ? value.time : '',
+    participants: stringList(value.participants),
+    reminder: oneOf<FamilyReminder>(value.reminder, FAMILY_REMINDERS, 'NONE'),
+  }
+}
+
+function stringList(value: unknown): string[] {
+  return list(value).filter((item): item is string => typeof item === 'string')
+}
+
+function nonNegativeInt(value: unknown): number | null {
+  const number = int(value)
+  return number !== null && number >= 0 ? number : null
 }
 
 function isObject(value: unknown): value is Record<string, unknown> {

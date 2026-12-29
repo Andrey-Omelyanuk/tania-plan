@@ -81,14 +81,22 @@ test('«Начать трекинг» находится внизу карточ
   expect(track.y).toBeGreaterThan(action.y + action.height)
 })
 
-test('после установки времени повторное открытие задачи сразу показывает поля времени', async ({ page }) => {
+test('после установки времени повторное открытие задачи скрывает параметры до «Изменить»', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Звонок', start: '09:00', minutes: 30 })
 
   await card(page, 'Звонок').click()
   const sheet = page.getByRole('dialog', { name: 'Звонок' })
+  await expect(sheet.getByRole('button', { name: 'Выполнено', exact: true })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Изменить', exact: true })).toBeVisible()
+  await expect(sheet.getByRole('button', { name: 'Не выполнена', exact: true })).toBeVisible()
+  await expect(sheet.getByLabel('Название')).toHaveCount(0)
+  await expect(sheet.getByRole('switch')).toHaveCount(0)
+  await expect(sheet.getByLabel('Начало', { exact: true })).toHaveCount(0)
+  await expect(sheet.getByLabel('Минут', { exact: true })).toHaveCount(0)
+
+  await sheet.getByRole('button', { name: 'Изменить', exact: true }).click()
   await expect(sheet.getByRole('switch')).toBeChecked()
-  await expect(sheet.getByLabel('Начало', { exact: true })).toBeVisible()
   await expect(sheet.getByLabel('Начало', { exact: true })).toHaveValue('09:00')
   await expect(sheet.getByLabel('Минут', { exact: true })).toHaveValue('30')
 })

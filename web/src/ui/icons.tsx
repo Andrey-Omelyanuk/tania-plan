@@ -55,6 +55,14 @@ export const ViewVertical = (p: IconProps) => (
 export const ViewHorizontal = (p: IconProps) => (
   <Svg {...p}><path d="M4 19h16" /><rect x="5" y="5" width="5" height="10" rx="1.5" /><rect x="13" y="8" width="6" height="7" rx="1.5" /></Svg>
 )
+export const OverviewIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <rect x="3.5" y="3.5" width="7" height="7" rx="1.6" />
+    <rect x="13.5" y="3.5" width="7" height="7" rx="1.6" />
+    <rect x="3.5" y="13.5" width="7" height="7" rx="1.6" />
+    <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
+  </Svg>
+)
 export const DayIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="15.5" rx="3" />

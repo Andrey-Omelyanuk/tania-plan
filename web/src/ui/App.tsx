@@ -6,18 +6,20 @@ import { Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
-import { DayIcon, ModeIcon, PeriodsIcon, SettingsIcon, TemplatesIcon } from './icons'
+import { DayIcon, ModeIcon, OverviewIcon, PeriodsIcon, SettingsIcon, TemplatesIcon } from './icons'
 import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
+import { DashboardScreen } from './screens/DashboardScreen'
 import { DayScreen } from './screens/DayScreen'
 import { PeriodsScreen } from './screens/PeriodsScreen'
 import { SettingsScreen } from './screens/SettingsScreen'
 import { StatsScreen } from './screens/StatsScreen'
 import { TemplatesScreen } from './screens/TemplatesScreen'
 
-type Tab = 'DAY' | 'PERIODS' | 'TEMPLATES' | 'STATS' | 'SETTINGS'
+type Tab = 'DAY' | 'OVERVIEW' | 'PERIODS' | 'TEMPLATES' | 'STATS' | 'SETTINGS'
 
 const TABS: ReadonlyArray<readonly [Tab, string, ComponentType<{ size?: number }>]> = [
   ['DAY', 'День', DayIcon],
+  ['OVERVIEW', 'Обзор', OverviewIcon],
   ['PERIODS', 'Периоды', PeriodsIcon],
   ['TEMPLATES', 'Шаблоны', TemplatesIcon],
   ['STATS', 'Режим', ModeIcon],
@@ -185,6 +187,7 @@ export function App() {
             onMoveTask={(id, start) => repository.moveTask(id, start)}
           />
         )}
+        {tab === 'OVERVIEW' && <DashboardScreen onOpenDay={() => setTab('DAY')} />}
         {tab === 'PERIODS' && (
           <PeriodsScreen
             date={date}

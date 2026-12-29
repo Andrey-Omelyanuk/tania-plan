@@ -83,6 +83,15 @@ function sampleData(now: number): PlannerData {
       dayView: 'CLOCK',
     },
     dayOverrides: [],
+    blogPosts: [],
+    blogGoals: [],
+    budgetItems: [],
+    healthEvents: [],
+    petVaccinations: [],
+    relationshipCheckins: [],
+    chores: [],
+    shoppingItems: [],
+    familyEvents: [],
   }
 }
 

@@ -239,6 +239,123 @@ describe('PlannerRepository', () => {
     expect(repo.data.schedules[0]!.generatedDates).toEqual([date])
   })
 
+  test('блог, бюджет и семейные записи сохраняются и загружаются из файла', () => {
+    const source = repository()
+    source.saveBlogPost({
+      id: 'post',
+      title: 'Пост',
+      status: 'DRAFT',
+      tags: ['тест'],
+      deadline: date,
+      publishedAt: null,
+      wordCount: 500,
+      url: 'https://example.com',
+      views: 10,
+      readRate: 50,
+    })
+    source.saveBlogGoal({ id: 'goal-week', period: 'WEEK', target: 2 })
+    source.saveBlogGoal({ id: 'goal-month', period: 'MONTH', target: 8 })
+    source.saveBudgetItem({
+      id: 'budget',
+      category: 'GROCERIES',
+      title: 'Продукты',
+      planned: 1000,
+      actual: 400,
+      date,
+      type: 'EXPENSE',
+    })
+    source.saveHealthEvent({
+      id: 'health',
+      subject: 'Кот',
+      type: 'VACCINATION',
+      dueDate: date,
+      recurrence: 'YEARLY',
+      status: 'PLANNED',
+      notes: '',
+    })
+    source.savePetVaccination({
+      id: 'vet',
+      pet: 'Барсик',
+      vaccine: 'Комплексная',
+      dueDate: date,
+      doneDate: null,
+      nextDue: null,
+    })
+    source.saveRelationshipCheckin({
+      id: 'checkin',
+      date,
+      mood: 5,
+      gratitude: 'Ужин',
+      improvement: 'Меньше телефона',
+      plan: 'Парк',
+      rituals: ['Прогулка'],
+    })
+    source.saveChore({
+      id: 'chore',
+      title: 'Мусор',
+      assignee: 'Аня',
+      due: date,
+      recurrence: 'WEEKLY',
+      status: 'TODO',
+    })
+    source.saveShoppingItem({ id: 'shop', title: 'Молоко', done: false })
+    source.saveFamilyEvent({
+      id: 'event',
+      title: 'Ужин',
+      date,
+      time: '19:00',
+      participants: ['Таня'],
+      reminder: 'SAME_DAY',
+    })
+
+    const target = repository()
+    target.importText(source.exportText())
+
+    expect(target.data).toEqual(source.data)
+    expect(target.data.blogPosts).toHaveLength(1)
+    expect(target.data.blogGoals).toHaveLength(2)
+    expect(target.data.budgetItems).toHaveLength(1)
+    expect(target.data.familyEvents[0]).toMatchObject({ title: 'Ужин', reminder: 'SAME_DAY' })
+  })
+
+  test('повторяющееся событие здоровья и повторяющееся дело создают следующую запись', () => {
+    const repo = repository()
+    repo.saveHealthEvent({
+      id: 'health',
+      subject: 'Кот',
+      type: 'CHECKUP',
+      dueDate: date,
+      recurrence: 'MONTHLY',
+      status: 'PLANNED',
+      notes: '',
+    })
+    repo.completeHealthEvent('health')
+
+    expect(repo.data.healthEvents.map((event) => event.status)).toEqual(['DONE', 'PLANNED'])
+    expect(repo.data.healthEvents[1]!.dueDate).toBe('2026-12-09')
+
+    repo.saveChore({
+      id: 'chore',
+      title: 'Мусор',
+      assignee: 'Аня',
+      due: date,
+      recurrence: 'WEEKLY',
+      status: 'TODO',
+    })
+    repo.saveChore({
+      id: 'chore-2',
+      title: 'Посуда',
+      assignee: 'Боря',
+      due: date,
+      recurrence: 'WEEKLY',
+      status: 'TODO',
+    })
+    repo.completeChore('chore')
+
+    expect(repo.data.chores.filter((chore) => chore.title === 'Мусор')).toHaveLength(2)
+    expect(repo.data.chores.find((chore) => chore.title === 'Мусор' && chore.status === 'TODO')?.assignee).toBe('Боря')
+  })
+
   test('еженедельная задача создаётся для просматриваемой будущей недели', () => {
     const repo = repository()
     repo.addSchedule({

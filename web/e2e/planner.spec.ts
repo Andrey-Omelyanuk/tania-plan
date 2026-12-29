@@ -50,27 +50,27 @@ test('трекинг из карточки начисляет баллы, кот
   await expect(page.getByTestId('stats')).toContainText('Факт25 мин')
 })
 
-test('выполнение без трекинга спрашивает время и начисляет за него баллы', async ({ page }) => {
+test('выполнение задачи со временем и датой не спрашивает время и начисляет баллы за план', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
   await card(page, 'Звонок').click()
   await page.getByRole('button', { name: 'Выполнено' }).click()
 
-  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
-  await ask.getByLabel('Минут').fill('40')
-  await ask.getByRole('button', { name: 'Выполнено' }).click()
-
+  await expect(page.getByRole('dialog', { name: 'Сколько времени заняло?' })).toHaveCount(0)
   await expect(page.getByRole('status')).toHaveText('Задача выполнена')
   await expect(page.getByRole('dialog')).toHaveCount(0)
   await openMode(page, 'Статистика')
-  await expect(page.getByTestId('stats')).toContainText('Баллы40')
+  await expect(page.getByTestId('stats')).toContainText('Баллы30')
+  await expect(page.getByTestId('stats')).toContainText('Факт30 мин')
 })
 
 test('окно времени после «Выполнено» не вызывает клавиатуру', async ({ page }) => {
   await openApp(page)
-  await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
-  await card(page, 'Звонок').click()
-  await page.getByRole('button', { name: 'Выполнено' }).click()
+  await quickAdd(page, 'Звонок')
+  await page
+    .getByRole('region', { name: 'Задачи дня без времени' })
+    .getByRole('button', { name: 'Выполнить: Звонок' })
+    .click()
 
   const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
   await expect(ask).toBeVisible()
@@ -93,9 +93,7 @@ test('у задачи с подзадачами есть кнопка «Выпо
   await expect(sheet.getByRole('button', { name: 'Выполнено', exact: true })).toBeVisible()
 
   await sheet.getByRole('button', { name: 'Выполнено', exact: true }).click()
-  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
-  await ask.getByLabel('Минут').fill('20')
-  await ask.getByRole('button', { name: 'Выполнено' }).click()
+  await expect(page.getByRole('dialog', { name: 'Сколько времени заняло?' })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
 
   await card(page, 'Утро').click()

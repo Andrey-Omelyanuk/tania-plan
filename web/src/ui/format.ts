@@ -202,6 +202,34 @@ export function formatPoints(points: number): string {
   return Number.isInteger(points) ? String(points) : points.toFixed(1).replace('.', ',')
 }
 
+export function formatMoney(value: number): string {
+  return `${new Intl.NumberFormat('ru-RU').format(Math.round(value))} ₽`
+}
+
+export function shortDayMonth(date: LocalDate): string {
+  const { day, month } = dateParts(date)
+  return `${String(day).padStart(2, '0')}.${String(month).padStart(2, '0')}`
+}
+
+export type DeadlineTone = 'overdue' | 'soon' | 'ok'
+
+/** Only deadlines and overdue dates use the green/yellow/red traffic-light colors. */
+export function deadlineTone(
+  date: LocalDate | null,
+  today: LocalDate,
+  done = false,
+): DeadlineTone | null {
+  if (date === null || done) return null
+  if (date < today) return 'overdue'
+  if (date <= plusDays(today, 3)) return 'soon'
+  return 'ok'
+}
+
+export function deadlineClass(date: LocalDate | null, today: LocalDate, done = false): string {
+  const tone = deadlineTone(date, today, done)
+  return tone ? `deadline deadline--${tone}` : ''
+}
+
 export function parseTime(text: string): number | null {
   const match = /^(\d{1,2}):(\d{2})$/.exec(text.trim())
   if (!match) return null
