@@ -167,6 +167,13 @@ function weekHasTraining(workout: TrainingWorkout, weekIndex: number): boolean {
     for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
       if (exercise.kind === 'OFP') {
         if (trainingWeekMark(exercise, weekIndex, setIndex) !== '') return true
+      } else if (exercise.kind === 'CARDIO') {
+        if (
+          trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() !== '' ||
+          trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() !== ''
+        ) {
+          return true
+        }
       } else if (
         trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() !== '' &&
         trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() !== ''

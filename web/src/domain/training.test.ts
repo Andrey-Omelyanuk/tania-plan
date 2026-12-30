@@ -133,6 +133,24 @@ describe('TrainingEngine', () => {
     })
   })
 
+  test('для кардио достаточно заполнить минуты или километры', () => {
+    const cardio = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          kind: 'CARDIO' as const,
+          weights: [['30']],
+          reps: [['']],
+        },
+      ]),
+      dayOfWeek: 2,
+    }
+    expect(TrainingEngine.progress(cardio, '2026-11-11')).toMatchObject({
+      weekPercent: 50,
+      status: 'DONE',
+    })
+  })
+
   test('скопированный вес без повторов в новой неделе не делает её выполненной', () => {
     const workout = {
       ...workoutWith([
