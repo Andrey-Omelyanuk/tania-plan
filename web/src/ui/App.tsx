@@ -55,6 +55,7 @@ export function App() {
   useEffect(() => {
     repository.rollOverTo(today)
     repository.generateSchedules(today)
+    repository.ensureWorkoutStartDates(today)
   }, [repository, today])
 
   // Recurring tasks also appear when browsing future days and periods.

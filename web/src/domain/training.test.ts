@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'vitest'
 import {
   TrainingEngine,
+  localDate,
   nextTrainingMark,
   newTrainingExercise,
   newTrainingWorkout,
@@ -111,6 +112,50 @@ describe('TrainingEngine', () => {
     }
     expect(TrainingEngine.progress(partial, '2026-11-11')).toMatchObject({
       weekPercent: 50,
+      status: 'PLANNED',
+    })
+  })
+
+  test('заполненная тренировка остаётся выполненной до конца календарной недели', () => {
+    const wednesday = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ]),
+      dayOfWeek: 3,
+      weekCount: 2,
+      startDate: localDate(2026, 12, 28),
+    }
+    // 30 December is still the calendar week of 28 December.
+    expect(TrainingEngine.progress(wednesday, localDate(2026, 12, 30))).toMatchObject({
+      currentWeek: 1,
+      totalWeeks: 2,
+      weekPercent: 100,
+      status: 'DONE',
+    })
+  })
+
+  test('в следующую календарную неделю статус снова запланирован', () => {
+    const wednesday = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ]),
+      dayOfWeek: 3,
+      weekCount: 2,
+      startDate: localDate(2026, 12, 28),
+    }
+    // Monday 4 January 2027 starts a new calendar week: week 2 is empty and planned.
+    expect(TrainingEngine.progress(wednesday, localDate(2027, 1, 4))).toMatchObject({
+      currentWeek: 2,
+      totalWeeks: 2,
+      weekPercent: 0,
       status: 'PLANNED',
     })
   })

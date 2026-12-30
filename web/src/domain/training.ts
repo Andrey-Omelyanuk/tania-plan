@@ -1,4 +1,5 @@
-import { isoDayOfWeek, type LocalDate } from './dates'
+import { daysBetween, isoDayOfWeek, plusDays, type LocalDate } from './dates'
+import { Periods } from './periods'
 
 export const TRAINING_DAYS: ReadonlyArray<readonly [number, string]> = [
   [1, 'Пн'],
@@ -40,6 +41,8 @@ export interface TrainingWorkout {
   readonly dayOfWeek: number
   readonly exercises: TrainingExercise[]
   readonly weekCount: number
+  /** Monday of the calendar week that holds week 1. */
+  readonly startDate?: LocalDate
 }
 
 export function newTrainingExercise(id: string, sets = 3): TrainingExercise {
@@ -51,6 +54,7 @@ export function newTrainingWorkout(args: {
   exerciseId: string
   number: number
   dayOfWeek?: number
+  startDate?: LocalDate
 }): TrainingWorkout {
   return {
     id: args.id,
@@ -58,6 +62,7 @@ export function newTrainingWorkout(args: {
     dayOfWeek: args.dayOfWeek ?? 1,
     exercises: [newTrainingExercise(args.exerciseId)],
     weekCount: 1,
+    ...(args.startDate ? { startDate: args.startDate } : {}),
   }
 }
 
@@ -180,39 +185,52 @@ export const TrainingEngine = {
     return weekIsFilled(workout, weekIndex)
   },
 
-  /** Card summary: which week is current, filled share and whether the plan is done or missed. */
+  /**
+   * Start week for files saved before startDate existed. A filled recent week is treated as
+   * the current calendar week if its weekday has already passed, otherwise as last week.
+   */
+  inferStartDate(workout: TrainingWorkout, today: LocalDate): LocalDate {
+    const currentWeekStart = Periods.range('WEEK', today).start
+    let lastDataIndex = -1
+    for (let index = 0; index < Math.max(workout.weekCount, 1); index += 1) {
+      if (weekCells(workout, index).done > 0) lastDataIndex = index
+    }
+    if (lastDataIndex < 0) return currentWeekStart
+    const weeksBack =
+      lastDataIndex + (isoDayOfWeek(today) < workout.dayOfWeek ? 1 : 0)
+    return plusDays(currentWeekStart, -weeksBack * 7)
+  },
+
+  /**
+   * Card summary by calendar week: only the week that contains `today` decides the state.
+   * A filled current week stays done until the next calendar week starts; then the new
+   * empty week is planned again.
+   */
   progress(workout: TrainingWorkout, today: LocalDate): TrainingProgress {
-    const totalWeeks = Math.max(workout.weekCount, 1)
+    const todayWeekStart = Periods.range('WEEK', today).start
+    const storedStart = workout.startDate ?? TrainingEngine.inferStartDate(workout, today)
+    const startWeek = Periods.range('WEEK', storedStart).start
+    const calendarIndex = Math.max(0, Math.floor(daysBetween(startWeek, todayWeekStart) / 7))
+    const totalWeeks = Math.max(workout.weekCount, calendarIndex + 1)
     const cellsByWeek = Array.from({ length: totalWeeks }, (_, index) => weekCells(workout, index))
     const completedWeeks = cellsByWeek.filter(
       (cells) => cells.total > 0 && cells.done === cells.total,
     ).length
-    const partialIndex = cellsByWeek.findIndex(
-      (cells) => cells.done > 0 && cells.done < cells.total,
-    )
-    let lastFilledIndex = -1
-    cellsByWeek.forEach((cells, index) => {
-      if (cells.total > 0 && cells.done === cells.total) lastFilledIndex = index
-    })
+    const cells = cellsByWeek[calendarIndex] ?? { done: 0, total: 0 }
+    const weekPercent = cells.total === 0 ? 0 : Math.round((cells.done / cells.total) * 100)
 
-    let currentWeek = 1
-    let weekPercent = 0
     let status: TrainingStatus = 'PLANNED'
-    if (partialIndex >= 0) {
-      const cells = cellsByWeek[partialIndex]!
-      currentWeek = partialIndex + 1
-      weekPercent = Math.round((cells.done / cells.total) * 100)
-    } else if (lastFilledIndex >= 0) {
-      // The next empty week is created automatically; the card should still celebrate
-      // the week that was actually filled instead of turning it into "missed".
-      currentWeek = lastFilledIndex + 1
-      weekPercent = 100
-      status = 'DONE'
-    } else if (isoDayOfWeek(today) > workout.dayOfWeek) {
-      status = 'MISSED'
-    }
+    if (cells.total > 0 && cells.done === cells.total) status = 'DONE'
+    else if (cells.done > 0) status = 'PLANNED'
+    else if (isoDayOfWeek(today) > workout.dayOfWeek) status = 'MISSED'
 
-    return { completedWeeks, currentWeek, totalWeeks, weekPercent, status }
+    return {
+      completedWeeks,
+      currentWeek: calendarIndex + 1,
+      totalWeeks,
+      weekPercent,
+      status,
+    }
   },
 
   /** Copies the previous week's kg values into the current week, keeping reps empty. */

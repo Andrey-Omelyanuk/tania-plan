@@ -10,6 +10,7 @@ import {
   TRAINING_DAYS,
   TRAINING_EXERCISE_KINDS,
   TRAINING_KIND_LABEL,
+  Periods,
   TrainingEngine,
   dateOf,
   isoDayOfWeek,
@@ -81,7 +82,15 @@ export function TrainingScreen({
     const nextNumber = (numbers.length > 0 ? Math.max(...numbers) : 0) + 1
     const last = ordered[ordered.length - 1]
     const dayOfWeek = last ? (last.dayOfWeek % 7) + 1 : 1
-    onSaveWorkout(newTrainingWorkout({ id: newId(), exerciseId: newId(), number: nextNumber, dayOfWeek }))
+    onSaveWorkout(
+      newTrainingWorkout({
+        id: newId(),
+        exerciseId: newId(),
+        number: nextNumber,
+        dayOfWeek,
+        startDate: Periods.range('WEEK', today).start,
+      }),
+    )
   }
 
   return (

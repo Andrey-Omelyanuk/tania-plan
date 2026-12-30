@@ -276,3 +276,28 @@ test('бюджет задаётся отдельно на день, неделю
   await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
   await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 1 000 ₽')
 })
+
+test('в новую календарную неделю заполненная тренировка снова «Запланировано»', async ({ page }) => {
+  await openApp(page, new Date('2026-12-30T08:00:00+03:00'))
+  await openMode(page, 'Тренинг')
+  await page.getByRole('button', { name: 'Создать тренировку' }).click()
+  await page.locator('.training-card').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название тренировки').fill('Бег')
+  for (let set = 1; set <= 3; set += 1) {
+    await dialog.getByLabel(`Вес, упражнение 1, подход ${set}`, { exact: true }).fill('20')
+    await dialog.getByLabel(`Повторы, упражнение 1, подход ${set}`, { exact: true }).fill('8')
+  }
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+  await expect(page.locator('.training-card').filter({ hasText: 'Бег' })).toContainText('Выполнено')
+
+  await page.clock.setFixedTime(new Date('2027-01-04T08:00:00+03:00'))
+  await page.reload()
+  await expect(page.getByRole('navigation', { name: 'Разделы' })).toBeVisible()
+  await openMode(page, 'Тренинг')
+
+  const card = page.locator('.training-card').filter({ hasText: 'Бег' })
+  await expect(card).toContainText('Запланировано')
+  await expect(card).not.toContainText('Выполнено')
+  await expect(card).toContainText('Неделя 2 из 2')
+})

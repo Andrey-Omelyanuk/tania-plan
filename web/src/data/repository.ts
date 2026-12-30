@@ -7,6 +7,7 @@ import {
   TaskTree,
   TemplateEngine,
   TrackingEngine,
+  TrainingEngine,
   completeHealthEvent as finishHealthEvent,
   completePetVaccination as finishPetVaccination,
   dateOf,
@@ -284,6 +285,17 @@ export class PlannerRepository {
     const others = this.current.dayMoods.filter((item) => item.date !== date)
     const dayMoods = mood === null ? others : [...others, { date, mood }].sort((a, b) => a.date.localeCompare(b.date))
     this.persist({ ...this.current, dayMoods })
+  }
+
+  /** Older files had no startDate: pin each workout to its calendar start week once. */
+  ensureWorkoutStartDates(today: LocalDate = this.today()): void {
+    let changed = false
+    const workouts = this.current.workouts.map((workout) => {
+      if (workout.startDate) return workout
+      changed = true
+      return { ...workout, startDate: TrainingEngine.inferStartDate(workout, today) }
+    })
+    if (changed) this.persist({ ...this.current, workouts })
   }
 
   saveWorkout(workout: TrainingWorkout): void {

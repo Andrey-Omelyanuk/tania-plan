@@ -211,12 +211,14 @@ function readWorkout(value: unknown): TrainingWorkout | null {
   if (!isObject(value) || typeof value.id !== 'string') return null
   const day = int(value.dayOfWeek)
   const weeks = int(value.weekCount)
+  const startDate = parseLocalDate(str(value.startDate))
   return {
     id: value.id,
     title: typeof value.title === 'string' ? value.title : 'Тренировка',
     dayOfWeek: day !== null && day >= 1 && day <= 7 ? day : 1,
     exercises: list(value.exercises).flatMap((item) => optional(readExercise(item))),
     weekCount: weeks !== null && weeks >= 1 ? weeks : 1,
+    ...(startDate ? { startDate } : {}),
   }
 }
 
