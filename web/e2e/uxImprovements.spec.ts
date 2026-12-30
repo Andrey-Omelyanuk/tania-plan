@@ -301,3 +301,22 @@ test('в новую календарную неделю заполненная �
   await expect(card).not.toContainText('Выполнено')
   await expect(card).toContainText('Неделя 2 из 2')
 })
+
+test('введённый один подход в текущую неделю показывает «Выполнено» для вторника', async ({ page }) => {
+  await openApp(page, new Date('2026-12-30T08:00:00+03:00'))
+  await openMode(page, 'Тренинг')
+  await page.getByRole('button', { name: 'Создать тренировку' }).click()
+  await page.locator('.training-card').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название тренировки').fill('Бег')
+  await dialog.getByLabel('День недели', { exact: true }).selectOption({ label: 'Вт' })
+  await dialog.getByLabel('Вес, упражнение 1, подход 1', { exact: true }).fill('30')
+  await dialog.getByLabel('Повторы, упражнение 1, подход 1', { exact: true }).fill('5')
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+
+  const card = page.locator('.training-card').filter({ hasText: 'Бег' })
+  await expect(card).toContainText('Вт · Бег')
+  await expect(card).toContainText('Выполнено')
+  await expect(card).not.toContainText('Запланировано')
+  await expect(card).not.toContainText('Пропущено')
+})

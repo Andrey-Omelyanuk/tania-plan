@@ -219,6 +219,7 @@ function readWorkout(value: unknown): TrainingWorkout | null {
     exercises: list(value.exercises).flatMap((item) => optional(readExercise(item))),
     weekCount: weeks !== null && weeks >= 1 ? weeks : 1,
     ...(startDate ? { startDate } : {}),
+    ...(startDate && value.startDateVerified === true ? { startDateVerified: true } : {}),
   }
 }
 

@@ -116,6 +116,45 @@ describe('TrainingEngine', () => {
     })
   })
 
+  test('введённый хотя бы один подход в текущей неделе показывает выполнено', () => {
+    const partial = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 3),
+          weights: [['20', '', '']],
+          reps: [['8', '', '']],
+        },
+      ]),
+      dayOfWeek: 2,
+    }
+    expect(TrainingEngine.progress(partial, '2026-11-11')).toMatchObject({
+      weekPercent: 33,
+      status: 'DONE',
+    })
+  })
+
+  test('скопированный вес без повторов в новой неделе не делает её выполненной', () => {
+    const workout = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20'], ['25']],
+          reps: [['8'], ['']],
+        },
+      ]),
+      dayOfWeek: 3,
+      weekCount: 2,
+      startDate: localDate(2026, 12, 28),
+    }
+    expect(TrainingEngine.progress(workout, localDate(2027, 1, 4))).toMatchObject({
+      currentWeek: 2,
+      status: 'PLANNED',
+    })
+    expect(TrainingEngine.inferStartDate(workout, localDate(2026, 12, 30))).toBe(
+      localDate(2026, 12, 28),
+    )
+  })
+
   test('заполненная тренировка остаётся выполненной до конца календарной недели', () => {
     const wednesday = {
       ...workoutWith([

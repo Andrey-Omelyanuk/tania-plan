@@ -43,6 +43,8 @@ export interface TrainingWorkout {
   readonly weekCount: number
   /** Monday of the calendar week that holds week 1. */
   readonly startDate?: LocalDate
+  /** True when startDate is final (created explicitly or migrated once). */
+  readonly startDateVerified?: boolean
 }
 
 export function newTrainingExercise(id: string, sets = 3): TrainingExercise {
@@ -62,7 +64,7 @@ export function newTrainingWorkout(args: {
     dayOfWeek: args.dayOfWeek ?? 1,
     exercises: [newTrainingExercise(args.exerciseId)],
     weekCount: 1,
-    ...(args.startDate ? { startDate: args.startDate } : {}),
+    ...(args.startDate ? { startDate: args.startDate, startDateVerified: true } : {}),
   }
 }
 
@@ -158,6 +160,24 @@ function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
   return cells.total > 0 && cells.done === cells.total
 }
 
+/** At least one exercise set actually recorded (both value and reps, or an OFP mark). */
+function weekHasTraining(workout: TrainingWorkout, weekIndex: number): boolean {
+  return workout.exercises.some((exercise) => {
+    if (exercise.sets <= 0) return false
+    for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
+      if (exercise.kind === 'OFP') {
+        if (trainingWeekMark(exercise, weekIndex, setIndex) !== '') return true
+      } else if (
+        trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() !== '' &&
+        trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() !== ''
+      ) {
+        return true
+      }
+    }
+    return false
+  })
+}
+
 export type TrainingStatus = 'DONE' | 'PLANNED' | 'MISSED'
 
 export interface TrainingProgress {
@@ -191,13 +211,19 @@ export const TrainingEngine = {
    */
   inferStartDate(workout: TrainingWorkout, today: LocalDate): LocalDate {
     const currentWeekStart = Periods.range('WEEK', today).start
-    let lastDataIndex = -1
+    let lastFilledIndex = -1
+    let lastAnyIndex = -1
     for (let index = 0; index < Math.max(workout.weekCount, 1); index += 1) {
-      if (weekCells(workout, index).done > 0) lastDataIndex = index
+      const cells = weekCells(workout, index)
+      if (cells.done > 0) lastAnyIndex = index
+      if (weekHasTraining(workout, index)) lastFilledIndex = index
     }
-    if (lastDataIndex < 0) return currentWeekStart
+    // Copied weights without reps in the auto-created next week should not shift the
+    // calendar start: prefer the latest week with real training data.
+    const referenceIndex = lastFilledIndex >= 0 ? lastFilledIndex : lastAnyIndex
+    if (referenceIndex < 0) return currentWeekStart
     const weeksBack =
-      lastDataIndex + (isoDayOfWeek(today) < workout.dayOfWeek ? 1 : 0)
+      referenceIndex + (isoDayOfWeek(today) < workout.dayOfWeek ? 1 : 0)
     return plusDays(currentWeekStart, -weeksBack * 7)
   },
 
@@ -220,9 +246,14 @@ export const TrainingEngine = {
     const weekPercent = cells.total === 0 ? 0 : Math.round((cells.done / cells.total) * 100)
 
     let status: TrainingStatus = 'PLANNED'
-    if (cells.total > 0 && cells.done === cells.total) status = 'DONE'
-    else if (cells.done > 0) status = 'PLANNED'
-    else if (isoDayOfWeek(today) > workout.dayOfWeek) status = 'MISSED'
+    if ((cells.total > 0 && cells.done === cells.total) || weekHasTraining(workout, calendarIndex)) {
+      status = 'DONE'
+    } else if (cells.done > 0) {
+      // Partial data (for example copied weights only) is not a missed workout either.
+      status = 'PLANNED'
+    } else if (isoDayOfWeek(today) > workout.dayOfWeek) {
+      status = 'MISSED'
+    }
 
     return {
       completedWeeks,

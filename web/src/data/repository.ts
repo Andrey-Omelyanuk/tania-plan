@@ -287,13 +287,17 @@ export class PlannerRepository {
     this.persist({ ...this.current, dayMoods })
   }
 
-  /** Older files had no startDate: pin each workout to its calendar start week once. */
+  /** Older files had no startDate or an inferred one: pin each workout to its calendar start week once. */
   ensureWorkoutStartDates(today: LocalDate = this.today()): void {
     let changed = false
     const workouts = this.current.workouts.map((workout) => {
-      if (workout.startDate) return workout
+      if (workout.startDate && workout.startDateVerified) return workout
       changed = true
-      return { ...workout, startDate: TrainingEngine.inferStartDate(workout, today) }
+      return {
+        ...workout,
+        startDate: TrainingEngine.inferStartDate(workout, today),
+        startDateVerified: true,
+      }
     })
     if (changed) this.persist({ ...this.current, workouts })
   }
