@@ -320,3 +320,28 @@ test('введённый один подход в текущую неделю п
   await expect(card).not.toContainText('Запланировано')
   await expect(card).not.toContainText('Пропущено')
 })
+
+test('подзадачи остаются привязанными к основной задаче с временем и не попадают в «Без времени»', async ({ page }) => {
+  await openApp(page)
+  await quickAdd(page, 'Утро')
+  const sheet = await openUnscheduledTask(page, 'Утро')
+  await sheet.getByRole('button', { name: 'Подзадача' }).click()
+  const input = sheet.getByLabel('Новая подзадача')
+  await input.fill('Душ')
+  await input.press('Enter')
+  await sheet.getByRole('switch').check()
+  await sheet.getByLabel('Дата в сетке').fill('2026-11-09')
+  await sheet.getByLabel('Начало').fill('09:00')
+  await sheet.getByLabel('Минут').fill('60')
+  await sheet.getByRole('button', { name: 'Сохранить' }).click()
+  await expect(sheet).toBeHidden()
+
+  await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toHaveCount(0)
+  await expect(card(page, 'Утро')).toBeVisible()
+
+  await page.getByRole('radiogroup', { name: 'Вид дня' }).getByRole('radio', { name: 'Круглые часы' }).click()
+  const clockRow = page.getByTestId('clock-list').getByRole('button', { name: /^Утро,/ })
+  await expect(clockRow).toContainText('Душ')
+  await clockRow.click()
+  await expect(page.getByRole('dialog', { name: 'Утро' }).locator('.subtasks')).toContainText('Душ')
+})

@@ -7,6 +7,7 @@ import {
   type ClockArc,
   type DayTimeline,
   type Point,
+  type Task,
   type TrackingSession,
 } from '../../domain'
 import {
@@ -36,11 +37,13 @@ export function ClockView({
   isToday,
   now,
   actions,
+  subtasksByParent,
 }: {
   timeline: DayTimeline
   isToday: boolean
   now: number
   actions: TimelineActions
+  subtasksByParent?: ReadonlyMap<string, Task[]>
 }) {
   const face = useMemo(() => DayClock.build(timeline), [timeline])
   const { wakeMinute: wake, sleepMinute: sleep } = face
@@ -196,6 +199,7 @@ export function ClockView({
           const overtime = active ? TrackingEngine.overtimeMinutes(active, task, now, timeZone) : 0
           const activeElapsed = active ? TrackingEngine.elapsedMinutes(active, now) : 0
           const fixedMinutes = actions.actualMinutesOf(task.id)
+          const subtasks = subtasksByParent?.get(task.id) ?? []
           return (
             <div
               key={task.id}
@@ -212,25 +216,44 @@ export function ClockView({
                 if (event.key === 'Enter' || event.key === ' ') actions.onTaskClick(task.id)
               }}
             >
-              <span className="clock-row__time">
-                {formatMinuteOfDay(start)}–{formatMinuteOfDay(start + task.durationMinutes)}
-              </span>
-              <span className="clock-row__title">{task.title}</span>
-              <span className={`clock-row__importance importance-${task.importance.toLowerCase()}`}>
-                {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
-              </span>
-              {(active || fixedMinutes > 0) && (
-                <span className="card__elapsed">
-                  {formatMinutes(fixedMinutes + activeElapsed)}
-                  {active && overtime > 0 ? ` (+${formatMinutes(overtime)})` : ''}
+              <div className="clock-row__main">
+                <span className="clock-row__time">
+                  {formatMinuteOfDay(start)}–{formatMinuteOfDay(start + task.durationMinutes)}
                 </span>
-              )}
-              {!task.completed && !task.notDone && (
-                <TrackingButton
-                  active={active}
-                  onStart={() => actions.onStartTracking(task.id)}
-                  onStop={(sessionId) => actions.onStopTracking(sessionId)}
-                />
+                <span className="clock-row__title">{task.title}</span>
+                <span className={`clock-row__importance importance-${task.importance.toLowerCase()}`}>
+                  {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
+                </span>
+                {(active || fixedMinutes > 0) && (
+                  <span className="card__elapsed">
+                    {formatMinutes(fixedMinutes + activeElapsed)}
+                    {active && overtime > 0 ? ` (+${formatMinutes(overtime)})` : ''}
+                  </span>
+                )}
+                {!task.completed && !task.notDone && (
+                  <TrackingButton
+                    active={active}
+                    onStart={() => actions.onStartTracking(task.id)}
+                    onStop={(sessionId) => actions.onStopTracking(sessionId)}
+                  />
+                )}
+              </div>
+              {subtasks.length > 0 && (
+                <div className="clock-row__subtasks">
+                  {subtasks.map((subtask) => (
+                    <span
+                      key={subtask.id}
+                      className={
+                        subtask.completed || subtask.notDone
+                          ? 'clock-row__subtask is-done'
+                          : 'clock-row__subtask'
+                      }
+                    >
+                      <span aria-hidden="true">{subtask.completed ? '✓' : subtask.notDone ? '✕' : '○'}</span>
+                      {subtask.title || 'Без названия'}
+                    </span>
+                  ))}
+                </div>
               )}
             </div>
           )

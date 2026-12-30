@@ -12,6 +12,7 @@ import {
   plusDays,
   type DayView,
   type LocalDate,
+  type Task,
   type TrackingSession,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
@@ -96,12 +97,28 @@ export function DayScreen({
     return map
   }, [data.sessions])
 
+  // Subtasks belong to their parent wherever it is shown; they never become standalone day tasks.
+  const allTaskIds = useMemo(() => new Set(data.tasks.map((task) => task.id)), [data.tasks])
+  const subtasksByParent = useMemo(() => {
+    const map = new Map<string, Task[]>()
+    for (const task of data.tasks) {
+      if (task.parentId === null) continue
+      const children = map.get(task.parentId) ?? []
+      children.push(task)
+      map.set(task.parentId, children)
+    }
+    return map
+  }, [data.tasks])
+
   // Day tasks without a time slot would otherwise be invisible on the day screen.
   const unscheduled = useMemo(() => {
-    const list = Periods.tasksForHorizon(data.tasks, 'DAY', date).filter((t) => !isScheduled(t))
-    const ids = new Set(list.map((t) => t.id))
-    return list.filter((t) => t.parentId === null || !ids.has(t.parentId))
-  }, [data.tasks, date])
+    const dayTasks = Periods.tasksForHorizon(data.tasks, 'DAY', date)
+    return dayTasks.filter(
+      (task) =>
+        !isScheduled(task) &&
+        (task.parentId === null || !allTaskIds.has(task.parentId)),
+    )
+  }, [allTaskIds, data.tasks, date])
 
   const actions: TimelineActions = {
     percentOf: (id) => progress.percent(id),
@@ -179,7 +196,13 @@ export function DayScreen({
       )}
 
       {view === 'CLOCK' ? (
-        <ClockView timeline={timeline} isToday={isToday} now={now} actions={actions} />
+        <ClockView
+          timeline={timeline}
+          isToday={isToday}
+          now={now}
+          actions={actions}
+          subtasksByParent={subtasksByParent}
+        />
       ) : (
         <Timeline
           orientation={view === 'HORIZONTAL' ? 'horizontal' : 'vertical'}

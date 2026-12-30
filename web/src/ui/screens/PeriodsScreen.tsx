@@ -94,9 +94,11 @@ export function PeriodsScreen({
     onDateChange(next)
   }
 
+  const allTaskIds = useMemo(() => new Set(data.tasks.map((task) => task.id)), [data.tasks])
   const general = useMemo(
-    () => topLevelTasks(Periods.tasksForHorizon(data.tasks, horizon, date)),
-    [data.tasks, horizon, date],
+    () =>
+      topLevelTasks(Periods.tasksForHorizon(data.tasks, horizon, date), allTaskIds),
+    [allTaskIds, data.tasks, horizon, date],
   )
   const progress = useMemo(
     () =>
@@ -107,7 +109,12 @@ export function PeriodsScreen({
   )
 
   const listOfCell = (cell: LocalDate): Task[] =>
-    topLevelTasks(horizon === 'YEAR' ? PeriodCalendar.monthTasks(data.tasks, cell) : PeriodCalendar.dayTasks(data.tasks, cell))
+    topLevelTasks(
+      horizon === 'YEAR'
+        ? PeriodCalendar.monthTasks(data.tasks, cell)
+        : PeriodCalendar.dayTasks(data.tasks, cell),
+      allTaskIds,
+    )
   const countOf = (cell: LocalDate) => listOfCell(cell).length
   const tasks = selected === null ? general : listOfCell(selected)
   const taskSelection = useTaskSelection(`${periodKey}:${selected ?? ''}`)
@@ -349,9 +356,8 @@ export function PeriodsScreen({
   )
 }
 
-function topLevelTasks(tasks: Task[]): Task[] {
-  const ids = new Set(tasks.map((task) => task.id))
-  return tasks.filter((task) => task.parentId === null || !ids.has(task.parentId))
+function topLevelTasks(tasks: Task[], allTaskIds: ReadonlySet<string>): Task[] {
+  return tasks.filter((task) => task.parentId === null || !allTaskIds.has(task.parentId))
 }
 
 const RING_RADIUS = 22
