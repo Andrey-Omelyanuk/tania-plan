@@ -1,6 +1,8 @@
 import {
+  IMPORTANCE_COEFFICIENT,
   Periods,
   dateParts,
+  daysBetween,
   formatMinuteOfDay,
   isoDayOfWeek,
   plusDays,
@@ -192,10 +194,36 @@ function plural(value: number, one: string, few: string, many: string): string {
   return many
 }
 
+/** One readable time format everywhere: 25м, 1ч, 7ч 59м. */
 export function formatMinutes(minutes: number): string {
-  if (minutes < 60) return `${minutes} мин`
-  if (minutes % 60 === 0) return `${minutes / 60} ч`
-  return `${Math.floor(minutes / 60)} ч ${minutes % 60} мин`
+  const total = Math.max(0, Math.round(minutes))
+  if (total < 60) return `${total}м`
+  const hours = Math.floor(total / 60)
+  const rest = total % 60
+  return rest === 0 ? `${hours}ч` : `${hours}ч ${rest}м`
+}
+
+export function formatCoefficient(importance: Importance): string {
+  return `×${formatPoints(IMPORTANCE_COEFFICIENT[importance])}`
+}
+
+/** Human-readable task deadline instead of the old "День до 29 декабря". */
+export function formatDeadline(date: LocalDate, today: LocalDate, done = false): string {
+  if (done) return `Дедлайн: ${dayMonth(date)}`
+  const diff = daysBetween(today, date)
+  if (diff === 0) return 'Дедлайн: сегодня'
+  if (diff === 1) return 'Дедлайн: завтра'
+  if (diff === -1) return 'Дедлайн: вчера'
+  if (diff > 1 && diff <= 7) return `Дедлайн: через ${diff} ${plural(diff, 'день', 'дня', 'дней')}`
+  if (diff > 7) return `Дедлайн: ${dayMonth(date)}`
+  return `Просрочено: ${dayMonth(date)}`
+}
+
+export function formatRemaining(date: LocalDate, today: LocalDate): string {
+  const diff = daysBetween(today, date)
+  if (diff >= 0) return `Осталось: ${diff} ${plural(diff, 'день', 'дня', 'дней')}`
+  const late = Math.abs(diff)
+  return `Просрочено: ${late} ${plural(late, 'день', 'дня', 'дней')}`
 }
 
 export function formatPoints(points: number): string {

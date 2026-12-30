@@ -11,6 +11,8 @@ import {
   TRAINING_EXERCISE_KINDS,
   TRAINING_KIND_LABEL,
   TrainingEngine,
+  dateOf,
+  isoDayOfWeek,
   newTrainingExercise,
   newTrainingWorkout,
   nextTrainingMark,
@@ -24,7 +26,8 @@ import {
 } from '../../domain'
 import { newId } from '../../data/ids'
 import { useBackClose } from '../backStack'
-import { EmptyState, Field, Segmented, Sheet } from '../components'
+import { EmptyState, Field, ProgressBar, Segmented, Sheet } from '../components'
+import { timeZone, useNow } from '../PlannerContext'
 import { ChevronRight, Close, Copy, Plus, Trash } from '../icons'
 
 function workoutNumber(title: string): number {
@@ -55,10 +58,23 @@ export function TrainingScreen({
 }) {
   const [openId, setOpenId] = useState<string | null>(null)
   const [focus, setFocus] = useState<{ workoutId: string; weekIndex: number } | null>(null)
+  const now = useNow()
+  const today = dateOf(now, timeZone)
+  const todayDay = isoDayOfWeek(today)
   const ordered = sortedWorkouts(workouts)
   const openWorkout = openId ? workouts.find((workout) => workout.id === openId) ?? null : null
   const focusWorkout = focus ? workouts.find((workout) => workout.id === focus.workoutId) ?? null : null
   useBackClose(focus !== null, () => setFocus(null))
+
+  const hasToday = ordered.some((workout) => workout.dayOfWeek === todayDay)
+  const nearestDay = hasToday
+    ? todayDay
+    : ordered.length === 0
+      ? null
+      : [...new Set(ordered.map((workout) => workout.dayOfWeek))].sort(
+          (first, second) =>
+            ((first - todayDay + 7) % 7 || 7) - ((second - todayDay + 7) % 7 || 7),
+        )[0] ?? null
 
   const createWorkout = () => {
     const numbers = workouts.map((workout) => workoutNumber(workout.title)).filter((value) => Number.isFinite(value))
@@ -71,28 +87,64 @@ export function TrainingScreen({
   return (
     <div className="training">
       {workouts.length === 0 ? (
-        <>
-          <EmptyState title="Тренировок пока нет" text="Создайте первую тренировку и добавьте упражнения." />
-          <button type="button" className="button button--primary button--wide" onClick={createWorkout}>
-            <Plus size={18} /> Создать тренировку
-          </button>
-        </>
+        <EmptyState
+          title="Тренировок пока нет"
+          text="Создайте первую тренировку и добавьте упражнения."
+          actions={[{ label: 'Создать тренировку', onClick: createWorkout }]}
+        />
       ) : (
         <>
           <div className="training__list">
             {ordered.map((workout) => {
               const day = TRAINING_DAYS.find(([value]) => value === workout.dayOfWeek)?.[1] ?? 'Пн'
+              const progress = TrainingEngine.progress(workout, today)
+              const isToday = workout.dayOfWeek === todayDay
+              const isNearest = !hasToday && workout.dayOfWeek === nearestDay
+              const statusLabel =
+                progress.status === 'DONE'
+                  ? 'Сделано'
+                  : progress.status === 'MISSED'
+                    ? 'Пропущено'
+                    : 'Запланировано'
               return (
                 <button
                   type="button"
                   key={workout.id}
-                  className="training-card"
+                  className={[
+                    'training-card',
+                    isToday ? 'is-today' : '',
+                    isNearest ? 'is-nearest' : '',
+                  ]
+                    .filter(Boolean)
+                    .join(' ')}
                   onClick={() => setOpenId(workout.id)}
                 >
                   <span className="training-card__body">
-                    <span className="training-card__title">{workout.title || 'Тренировка'}</span>
+                    <span className="training-card__top">
+                      <span className="training-card__title">
+                        {day} · {workout.title || 'Тренировка'}
+                      </span>
+                      {(isToday || isNearest) && (
+                        <span className="tag training-card__badge">
+                          {isToday ? 'Сегодня' : 'Ближайшая'}
+                        </span>
+                      )}
+                    </span>
                     <span className="training-card__meta">
-                      {day} · упражнений: {workout.exercises.length} · недель: {workout.weekCount}
+                      Неделя {progress.currentWeek} из {progress.totalWeeks} · упражнений:{' '}
+                      {workout.exercises.length}
+                    </span>
+                    <span className="training-card__progress-row">
+                      <span className={`tag training-status training-status--${progress.status.toLowerCase()}`}>
+                        {statusLabel}
+                      </span>
+                      <span className="training-card__progress-value">{progress.weekPercent}%</span>
+                    </span>
+                    <span className="training-card__progress">
+                      <ProgressBar
+                        percent={progress.weekPercent}
+                        label={`Прогресс тренировки «${workout.title || 'Тренировка'}»`}
+                      />
                     </span>
                   </span>
                   <ChevronRight size={20} />

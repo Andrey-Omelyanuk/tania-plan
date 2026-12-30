@@ -101,7 +101,16 @@ export function ChoresPanel({ today, search }: { today: LocalDate; search: strin
         <div className="panel__title">Домашние дела</div>
         <Segmented label="Фильтр дел" options={FILTER_OPTIONS} value={filter} onChange={setFilter} />
         {chores.length === 0 ? (
-          <div className="panel__text">Дел не найдено.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Дел не найдено.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('chore-title')?.focus()}
+            >
+              Создать дело
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {chores.map((chore) => {
@@ -157,6 +166,7 @@ export function ChoresPanel({ today, search }: { today: LocalDate; search: strin
           <div className="row-fields">
             <Field label="Дело">
               <input
+                id="chore-title"
                 className="input"
                 aria-label="Название дела"
                 placeholder="Например, Вынести мусор"
@@ -211,10 +221,20 @@ export function ChoresPanel({ today, search }: { today: LocalDate; search: strin
           label="Что купить"
           placeholder="Добавить покупку"
           submitLabel="Добавить покупку"
+          inputId="shopping-add"
           onAdd={(value) => repository.saveShoppingItem({ id: newId(), title: value, done: false })}
         />
         {shopping.length === 0 ? (
-          <div className="panel__text">Список покупок пуст.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Список покупок пуст.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('shopping-add')?.focus()}
+            >
+              Внести покупку
+            </button>
+          </div>
         ) : (
           <div className="shopping-list">
             {shopping.map((item) => (

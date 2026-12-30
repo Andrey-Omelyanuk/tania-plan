@@ -8,7 +8,12 @@ import {
   type TrackingSession,
 } from '../../domain'
 import { ProgressBar } from '../components'
-import { taskAccentColor } from '../format'
+import {
+  IMPORTANCE_LABEL,
+  formatCoefficient,
+  formatMinutes,
+  taskAccentColor,
+} from '../format'
 import { Play, Stop } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { useLongPressDrag } from './useLongPressDrag'
@@ -96,7 +101,14 @@ export function Timeline({
   ))
   const empty = timeline.tasks.length === 0 && (
     <div className={orientation === 'vertical' ? 'timeline__empty' : 'day-empty'}>
-      На этот день задач нет. Нажмите «+», чтобы добавить.
+      <span>На этот день задач нет.</span>
+      <button
+        type="button"
+        className="button button--small"
+        onClick={() => document.getElementById('day-quick-add')?.focus()}
+      >
+        Добавить задачу
+      </button>
     </div>
   )
 
@@ -243,6 +255,7 @@ function TimelineCard({
       role="button"
       tabIndex={0}
       aria-label={`${task.title}, ${formatMinuteOfDay(item.startMinute)}`}
+      title={`${task.title} · ${IMPORTANCE_LABEL[task.importance]} ${formatCoefficient(task.importance)} · ${timeText}`}
       data-task-id={task.id}
       onKeyDown={(event) => {
         if (event.key === 'Enter' || event.key === ' ') onClick()
@@ -256,10 +269,14 @@ function TimelineCard({
           {(active || fixedMinutes > 0) && (
             <span className="card__elapsed">
               {' · '}
-              {totalMinutes} мин{active && overtime > 0 ? ` (+${overtime})` : ''}
+              {formatMinutes(totalMinutes)}
+              {active && overtime > 0 ? ` (+${formatMinutes(overtime)})` : ''}
             </span>
           )}
         </div>
+        <span className={`card__tag card__tag--${task.importance.toLowerCase()}`}>
+          {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
+        </span>
       </div>
       {!task.completed && !task.notDone && (
         <TrackingButton active={active} onStart={onStart} onStop={onStop} />

@@ -57,6 +57,27 @@ describe('TrainingEngine', () => {
     expect(copied.exercises[0]!.reps[1]).toBeUndefined()
   })
 
+  test('прогресс тренировки показывает текущую неделю, процент и статус', () => {
+    const filled = workoutWith([
+      {
+        ...newTrainingExercise('e1', 1),
+        weights: [['20']],
+        reps: [['8']],
+      },
+    ])
+    const progress = TrainingEngine.progress({ ...filled, weekCount: 2 }, '2026-11-09')
+    expect(progress).toMatchObject({
+      completedWeeks: 1,
+      currentWeek: 2,
+      totalWeeks: 2,
+      weekPercent: 0,
+      status: 'PLANNED',
+    })
+
+    const empty = workoutWith([{ ...newTrainingExercise('e1', 1), weights: [['']], reps: [['']] }])
+    expect(TrainingEngine.progress(empty, '2026-11-11').status).toBe('MISSED')
+  })
+
   test('ОФП отмечается галочкой или крестиком', () => {
     const exercise = { ...newTrainingExercise('e1', 1), kind: 'OFP' as const }
     const workout = workoutWith([exercise])

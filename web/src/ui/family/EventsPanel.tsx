@@ -63,7 +63,16 @@ export function EventsPanel({ today, search }: { today: LocalDate; search: strin
       <section className="panel">
         <div className="panel__title">Напоминания</div>
         {reminders.length === 0 ? (
-          <div className="panel__text">Активных напоминаний нет.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Активных напоминаний нет.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('event-title')?.focus()}
+            >
+              Создать событие
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {reminders.map((event) => (
@@ -140,7 +149,16 @@ export function EventsPanel({ today, search }: { today: LocalDate; search: strin
       <section className="panel">
         <div className="panel__title">События семьи</div>
         {events.length === 0 ? (
-          <div className="panel__text">Событий не найдено.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Событий не найдено.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('event-title')?.focus()}
+            >
+              Создать событие
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {events.map((event) => (
@@ -173,6 +191,7 @@ export function EventsPanel({ today, search }: { today: LocalDate; search: strin
         <form className="family-form" onSubmit={addEvent}>
           <Field label="Название события">
             <input
+              id="event-title"
               className="input"
               aria-label="Название события"
               placeholder="День рождения, поездка, визит"

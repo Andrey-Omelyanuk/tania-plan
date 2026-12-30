@@ -13,7 +13,7 @@ import {
 import { IMPORTANCES } from '../../domain'
 import { newId } from '../../data/ids'
 import { Field, Segmented, Sheet } from '../components'
-import { IMPORTANCE_LABEL, REPEAT_LABEL, parseTime } from '../format'
+import { IMPORTANCE_LABEL, REPEAT_LABEL, formatMinutes, parseTime } from '../format'
 
 const QUICK_DURATIONS = [15, 30, 45, 60, 90, 120]
 const WEEKDAYS: ReadonlyArray<readonly [number, string]> = [
@@ -211,7 +211,7 @@ export function ScheduleEditor({
                   className={String(minutes) === duration ? 'chip is-active' : 'chip'}
                   onClick={() => setDuration(String(minutes))}
                 >
-                  {minutes < 60 ? `${minutes} мин` : minutes % 60 === 0 ? `${minutes / 60} ч` : `${Math.floor(minutes / 60)} ч ${minutes % 60}`}
+                  {formatMinutes(minutes)}
                 </button>
               ))}
             </div>

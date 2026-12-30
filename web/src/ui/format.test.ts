@@ -1,5 +1,11 @@
 import { describe, expect, test } from 'vitest'
-import { periodLabel, taskAccentColor } from './format'
+import {
+  formatDeadline,
+  formatMinutes,
+  formatRemaining,
+  periodLabel,
+  taskAccentColor,
+} from './format'
 
 const TODAY = '2026-12-05'
 
@@ -37,5 +43,22 @@ describe('Подпись даты', () => {
     expect(taskAccentColor({ id: 'a', importance: 'IMPORTANT' })).toBe('var(--important)')
     expect(taskAccentColor({ id: 'a', importance: 'UNIMPORTANT' })).toBe('var(--unimportant)')
     expect(taskAccentColor({ id: 'a', importance: 'HEALTH' })).toBe('var(--health)')
+  })
+
+  test('время везде показывается в едином формате', () => {
+    expect(formatMinutes(0)).toBe('0м')
+    expect(formatMinutes(25)).toBe('25м')
+    expect(formatMinutes(60)).toBe('1ч')
+    expect(formatMinutes(835)).toBe('13ч 55м')
+    expect(formatMinutes(479)).toBe('7ч 59м')
+  })
+
+  test('дедлайн задачи читается по-человечески', () => {
+    expect(formatDeadline('2026-12-05', TODAY)).toBe('Дедлайн: сегодня')
+    expect(formatDeadline('2026-12-06', TODAY)).toBe('Дедлайн: завтра')
+    expect(formatDeadline('2026-12-08', TODAY)).toBe('Дедлайн: через 3 дня')
+    expect(formatDeadline('2026-12-20', TODAY)).toBe('Дедлайн: 20 декабря')
+    expect(formatDeadline('2026-12-03', TODAY)).toBe('Просрочено: 3 декабря')
+    expect(formatRemaining('2026-12-05', TODAY)).toBe('Осталось: 0 дней')
   })
 })

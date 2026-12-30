@@ -99,7 +99,7 @@ test('в клетке дня видно, сколько задач в списк
 
   const wednesday = cell(weekCalendar(page), '11 ноября')
   await expect(wednesday).toHaveAccessibleName(/3 задачи$/)
-  await expect(wednesday.locator('.calendar__count')).toHaveText('3')
+  await expect(wednesday.locator('.calendar__count')).toHaveText('3 задачи')
   await expect(cell(weekCalendar(page), '12 ноября').locator('.calendar__count')).toHaveText('')
 })
 

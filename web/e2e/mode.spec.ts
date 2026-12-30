@@ -1,26 +1,34 @@
 import { expect, test } from '@playwright/test'
 import { openApp, openTab } from './helpers'
 
-test('вкладка «Статистика» внизу называется «Режим»', async ({ page }) => {
+test('вкладка прогресса внизу называется «Прогресс», а шаблоны и настройки лежат в меню', async ({ page }) => {
   await openApp(page)
   const nav = page.getByRole('navigation', { name: 'Разделы' })
 
-  await expect(nav.getByRole('button', { name: 'Режим', exact: true })).toBeVisible()
-  await expect(nav.getByRole('button', { name: 'Статистика', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('button', { name: 'Прогресс', exact: true })).toBeVisible()
+  await expect(nav.getByRole('button', { name: 'Режим', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('button', { name: 'Шаблоны', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('button', { name: 'Настройки', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('button')).toHaveCount(4)
+
+  await page.getByRole('button', { name: 'Меню', exact: true }).click()
+  const menu = page.getByRole('dialog', { name: 'Меню' })
+  await expect(menu.getByRole('button', { name: 'Шаблоны', exact: true })).toBeVisible()
+  await expect(menu.getByRole('button', { name: 'Настройки', exact: true })).toBeVisible()
 })
 
-test('внутри «Режима» есть разделы «Дневник прогресса», «Тренинг», «Семейное» и «Статистика»', async ({ page }) => {
+test('внутри «Прогресса» есть разделы «Дневник прогресса», «Тренинг», «Семья» и «Статистика»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
-  const radios = page.getByRole('radiogroup', { name: 'Раздел режима' }).getByRole('radio')
+  await openTab(page, 'Прогресс')
+  const radios = page.getByRole('radiogroup', { name: 'Раздел прогресса' }).getByRole('radio')
 
   await expect(radios).toHaveCount(4)
-  await expect(radios).toHaveText(['Дневник прогресса', 'Тренинг', 'Семейное', 'Статистика'])
+  await expect(radios).toHaveText(['Дневник прогресса', 'Тренинг', 'Семья', 'Статистика'])
 })
 
 test('по умолчанию открыт «Дневник прогресса»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
+  await openTab(page, 'Прогресс')
 
   await expect(page.getByRole('radio', { name: 'Дневник прогресса', exact: true })).toHaveAttribute('aria-checked', 'true')
   await expect(page.getByRole('table', { name: 'Дневник прогресса' })).toBeVisible()
@@ -28,16 +36,17 @@ test('по умолчанию открыт «Дневник прогресса»
 
 test('раздел «Тренинг» открывается', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
+  await openTab(page, 'Прогресс')
   await page.getByRole('radio', { name: 'Тренинг', exact: true }).click()
 
   await expect(page.getByText('Тренировок пока нет')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Создать тренировку' })).toBeVisible()
 })
 
-test('раздел «Семейное» открывается', async ({ page }) => {
+test('раздел «Семья» открывается', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
-  await page.getByRole('radio', { name: 'Семейное', exact: true }).click()
+  await openTab(page, 'Прогресс')
+  await page.getByRole('radio', { name: 'Семья', exact: true }).click()
 
   await expect(page.getByRole('heading', { name: 'Семья' })).toBeVisible()
   await expect(page.getByRole('tablist', { name: 'Разделы семьи' })).toBeVisible()
@@ -45,18 +54,21 @@ test('раздел «Семейное» открывается', async ({ page }
 
 test('раздел «Статистика» показывает статистику', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
+  await openTab(page, 'Прогресс')
   await page.getByRole('radio', { name: 'Статистика', exact: true }).click()
 
   await expect(page.getByTestId('stats')).toBeVisible()
-  await expect(page.getByRole('radiogroup', { name: 'Период' })).toBeVisible()
+  await expect(page.getByRole('radiogroup', { name: 'Период' }).getByRole('radio')).toHaveCount(3)
+  await expect(page.getByRole('radiogroup', { name: 'Период' }).getByRole('radio', { name: 'День' })).toHaveCount(0)
 })
 
-test('внизу статистики есть пояснение баллов, плана и факта', async ({ page }) => {
+test('пояснение показателей в статистике спрятано под значок вопроса', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
+  await openTab(page, 'Прогресс')
   await page.getByRole('radio', { name: 'Статистика', exact: true }).click()
 
+  await expect(page.getByTestId('stats-explainer')).toBeHidden()
+  await page.locator('.stats-help summary').click()
   const explainer = page.getByTestId('stats-explainer')
   await expect(explainer).toBeVisible()
   await expect(explainer).toContainText('Баллы')

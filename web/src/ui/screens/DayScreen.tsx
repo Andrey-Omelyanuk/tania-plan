@@ -1,4 +1,4 @@
-import { useMemo, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
 import {
   DayScheduleSettings,
   DayTimeline,
@@ -68,6 +68,15 @@ export function DayScreen({
   const [moving, setMoving] = useState(false)
   const selection = useTaskSelection(date)
   const view = data.settings.dayView
+  const previousView = useRef(view)
+
+  // The day view is a separate visual mode: switching to the clock should show the whole dial
+  // from the top instead of keeping the timeline's scroll position near the current hour.
+  useEffect(() => {
+    if (previousView.current === view) return
+    previousView.current = view
+    document.querySelector('.screen')?.scrollTo({ top: 0 })
+  }, [view])
   const wake = DayScheduleSettings.wakeMinute(date, data.settings, data.dayOverrides)
   const sleep = DayScheduleSettings.sleepMinute(date, data.settings, data.dayOverrides)
   const timeline = useMemo(
@@ -136,7 +145,13 @@ export function DayScreen({
             ))}
           </div>
         </div>
-        <QuickAdd label="Новая задача" submitLabel="Добавить задачу" onAdd={onAddTask} />
+        <QuickAdd
+          label="Новая задача"
+          placeholder="Новая задача на сегодня"
+          submitLabel="Добавить задачу"
+          inputId="day-quick-add"
+          onAdd={onAddTask}
+        />
       </header>
 
       {unscheduled.length > 0 && (
@@ -147,6 +162,7 @@ export function DayScreen({
               key={task.id}
               task={task}
               progress={progress.percent(task.id)}
+              today={today}
               onClick={() => onTaskClick(task.id)}
               actions={{
                 onComplete: () => onCompleteTask(task.id),

@@ -13,6 +13,7 @@ import {
   formatMinuteOfDay,
   horizonToPeriodType,
   isActive,
+  plusDays,
   type DayMood,
   type DayTile,
   type Horizon,
@@ -20,12 +21,14 @@ import {
   type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, EmptyState, QuickAdd, Segmented, TaskRow } from '../components'
+import { DateNav, EmptyState, QuickAdd, Segmented, TaskRow, type EmptyAction } from '../components'
 import { Check, Close, Play } from '../icons'
 import { MoveTasksDialog, SelectionBar, useTaskSelection } from '../selection'
 import {
   HORIZON_LABEL,
+  IMPORTANCE_LABEL,
   dayMonth,
+  formatCoefficient,
   monthName,
   periodLabel,
   pluralTasks,
@@ -113,6 +116,61 @@ export function PeriodsScreen({
       ? GENERAL_TITLE[horizon]
       : periodLabel(selected, horizon === 'YEAR' ? 'MONTH' : 'DAY', today)
 
+  const previousWeekRange = Periods.range('WEEK', plusDays(date, -7))
+  const currentWeekEnd = Periods.range('WEEK', date).endInclusive
+  const previousWeekTails = useMemo(
+    () =>
+      data.tasks.filter(
+        (task) =>
+          !task.completed &&
+          !task.notDone &&
+          task.horizon === 'WEEK' &&
+          task.dueDate !== null &&
+          task.dueDate >= previousWeekRange.start &&
+          task.dueDate <= previousWeekRange.endInclusive,
+      ),
+    [data.tasks, previousWeekRange.start, previousWeekRange.endInclusive],
+  )
+
+  const focusQuickAdd = () => {
+    const input = document.getElementById('period-quick-add') as HTMLInputElement | null
+    input?.scrollIntoView({ block: 'center' })
+    input?.focus()
+  }
+
+  const horizonIn: Record<Horizon, string> = {
+    DAY: 'день',
+    WEEK: 'неделю',
+    MONTH: 'месяц',
+    YEAR: 'год',
+  }
+
+  const emptyActions = (emptyHorizon: Horizon, emptySelected: LocalDate | null): EmptyAction[] => {
+    const actions: EmptyAction[] = [
+      {
+        label: `Добавить задачу на ${horizonIn[emptyHorizon]}`,
+        onClick: focusQuickAdd,
+      },
+    ]
+    if (emptyHorizon === 'WEEK' && emptySelected === null) {
+      actions.push({
+        label: 'Перенести хвосты с прошлой недели',
+        onClick: () => {
+          if (previousWeekTails.length === 0) return
+          setSelection(null)
+          onMoveTasks(
+            previousWeekTails.map((task) => task.id),
+            currentWeekEnd,
+          )
+        },
+        disabled: previousWeekTails.length === 0,
+        secondary: true,
+      })
+    }
+    return actions
+  }
+
+  const addPlaceholder = `Новая задача на ${horizonIn[horizon]}`
   const cellProps = { today, selected, onToggle: toggle, countOf, moodOf }
 
   return (
@@ -136,7 +194,9 @@ export function PeriodsScreen({
 
       <QuickAdd
         label="Новая задача"
+        placeholder={addPlaceholder}
         submitLabel="Добавить задачу"
+        inputId="period-quick-add"
         onAdd={(title) => {
           setSelection(null)
           onAddTask(title)
@@ -204,6 +264,7 @@ export function PeriodsScreen({
                 key={moodOption}
                 className={activeMood ? 'mood-button is-active' : 'mood-button'}
                 aria-label={DAY_MOOD_LABEL[moodOption]}
+                title={DAY_MOOD_LABEL[moodOption]}
                 aria-pressed={activeMood}
                 onClick={() => onSetDayMood(selected, activeMood ? null : moodOption)}
               >
@@ -223,18 +284,23 @@ export function PeriodsScreen({
           })}
           percentOf={(id) => progress.percent(id)}
           onTaskClick={onTaskClick}
+          onAddTask={focusQuickAdd}
         />
       ) : (
         <section className="list" aria-label={title ?? undefined}>
           {title && <h2 className="section-title">{title}</h2>}
           {tasks.length === 0 ? (
-            <EmptyState {...emptyText(horizon, selected)} />
+            <EmptyState
+              {...emptyText(horizon, selected)}
+              actions={emptyActions(horizon, selected)}
+            />
           ) : (
             tasks.map((task) => (
               <TaskRow
                 key={task.id}
                 task={task}
                 progress={progress.percent(task.id)}
+                today={today}
                 onClick={() => onTaskClick(task.id)}
                 actions={{
                   onComplete: () => onCompleteTask(task.id),
@@ -295,13 +361,21 @@ function DayTilesGrid({
   tiles,
   percentOf,
   onTaskClick,
+  onAddTask,
 }: {
   tiles: DayTile[]
   percentOf: (taskId: string) => number
   onTaskClick: (taskId: string) => void
+  onAddTask: () => void
 }) {
   if (tiles.length === 0) {
-    return <EmptyState title="Задач на этот период нет" text="Добавьте задачу с горизонтом «День»." />
+    return (
+      <EmptyState
+        title="Задач на этот период нет"
+        text="Добавьте задачу с горизонтом «День»."
+        actions={[{ label: 'Добавить задачу на день', onClick: onAddTask }]}
+      />
+    )
   }
   return (
     <section className="tiles" aria-label="Задачи дня">
@@ -315,6 +389,7 @@ function DayTilesGrid({
             type="button"
             className={`tile ${state}`}
             aria-label={time ? `${task.title}, ${time}` : task.title}
+            title={`${task.title} · ${IMPORTANCE_LABEL[task.importance]} ${formatCoefficient(task.importance)}${time ? ` · ${time}` : ''}`}
             onClick={() => onTaskClick(task.id)}
           >
             {task.rolledOver && !task.completed && (
@@ -390,7 +465,12 @@ function DayCell({
       )}
       {withWeekday && <span className="calendar__weekday">{weekdayShort(day)}</span>}
       <span className="calendar__number">{dateParts(day).day}</span>
-      <span className="calendar__count">{count > 0 ? count : ''}</span>
+      <span
+        className={withWeekday ? 'calendar__count calendar__count--label' : 'calendar__count'}
+        title={count > 0 ? pluralTasks(count) : undefined}
+      >
+        {count > 0 ? (withWeekday ? pluralTasks(count) : count) : ''}
+      </span>
     </button>
   )
 }

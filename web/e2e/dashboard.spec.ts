@@ -20,11 +20,8 @@ test('на дашборде сверху «Сегодня», ниже карто
   const family = page.locator('section[aria-label="Семья"]')
   await expect(blog).toBeVisible()
   await expect(family).toBeVisible()
-  await expect(blog).toContainText('Опубликовано / цель')
-  await expect(blog).toContainText('В работе')
-  await expect(blog).toContainText('Бэклог')
-  await expect(blog).toContainText('Ближайшая публикация')
-  await expect(blog).toContainText('Ритм за 4 недели')
+  await expect(blog).toContainText('Постов пока нет')
+  await expect(blog.getByRole('button', { name: 'Создать первый пост' })).toBeVisible()
   await expect(family).toContainText('Бюджет')
   await expect(family).toContainText('Здоровье и питомцы')
   await expect(family).toContainText('Отношения')
@@ -38,24 +35,32 @@ test('карточки дашборда сворачиваются и разво
   const blog = page.locator('section[aria-label="Прогресс по блогу"]')
 
   await blog.getByRole('button', { name: 'Свернуть виджет «Прогресс по блогу»' }).click()
-  await expect(blog.locator('.dash-metrics')).toHaveCount(0)
+  await expect(blog.locator('.dash-empty')).toHaveCount(0)
   await expect(blog.getByRole('button', { name: 'Развернуть виджет «Прогресс по блогу»' })).toBeVisible()
   await blog.getByRole('button', { name: 'Развернуть виджет «Прогресс по блогу»' }).click()
-  await expect(blog.locator('.dash-metrics')).toBeVisible()
+  await expect(blog.locator('.dash-empty')).toBeVisible()
 })
 
-test('быстрое действие блога на дашборде добавляет идею в бэклог', async ({ page }) => {
+test('быстрые действия блога «+ Идея» и «+ Черновик» на дашборде создают пост', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
   const blog = page.locator('section[aria-label="Прогресс по блогу"]')
+
+  await blog.getByRole('button', { name: 'Создать первый пост' }).click()
+  let dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Заголовок поста').fill('Первый черновик')
+  await expect(dialog.getByRole('radio', { name: 'Черновик' })).toHaveAttribute('aria-checked', 'true')
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
+
   await expect(blog.locator('.dash-metric').filter({ hasText: 'Бэклог' })).toContainText('0')
-
-  await blog.getByLabel('Новая идея в блоге').fill('Идея с дашборда')
-  await blog.getByLabel('Новая идея в блоге').press('Enter')
-
-  await expect(blog.locator('.dash-metric').filter({ hasText: 'Бэклог' })).toContainText('1')
-  await blog.getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+  await blog.getByRole('button', { name: '+ Идея' }).click()
+  dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Заголовок поста').fill('Идея с дашборда')
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await expect(page.locator('.blog-card').filter({ hasText: 'Идея с дашборда' })).toBeVisible()
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await expect(blog.locator('.dash-metric').filter({ hasText: 'Бэклог' })).toContainText('1')
 })
 
 test('модуль блога открывается и показывает канбан, календарь, ритм, цель, бэклог и график', async ({ page }) => {

@@ -4,22 +4,36 @@ import {
   Periods,
   StatisticsEngine,
   BlogEngine,
-  formatMinuteOfDay,
   dateOf,
   effectiveHealthStatus,
+  formatMinuteOfDay,
+  makeTask,
   minuteOfDayAt,
   plusDays,
+  type BlogPostStatus,
   type FamilyEvent,
 } from '../../domain'
 import { newId } from '../../data/ids'
 import { timeZone, useNow, usePlannerData, useRepository } from '../PlannerContext'
 import { ProgressBar, QuickAdd } from '../components'
-import { deadlineClass, deadlineTone, dayMonth, formatMoney, formatPoints, shortDayMonth, weekday } from '../format'
+import {
+  deadlineClass,
+  deadlineTone,
+  dayMonth,
+  formatMinutes,
+  formatMoney,
+  formatPoints,
+  shortDayMonth,
+  weekday,
+} from '../format'
 import { ChevronLeft, ChevronRight } from '../icons'
 import { BlogModule } from '../blog/BlogModule'
 import { FamilyModule, type FamilyTab } from '../family/FamilyModule'
 
-type View = { kind: 'OVERVIEW' } | { kind: 'BLOG' } | { kind: 'FAMILY'; tab: FamilyTab }
+type View =
+  | { kind: 'OVERVIEW' }
+  | { kind: 'BLOG'; startStatus?: BlogPostStatus }
+  | { kind: 'FAMILY'; tab: FamilyTab }
 
 interface Reminder {
   id: string
@@ -174,7 +188,11 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
   if (view.kind === 'BLOG') {
     return (
       <div className="screen dashboard" ref={screenRef}>
-        <BlogModule onBack={() => setView({ kind: 'OVERVIEW' })} />
+        <BlogModule
+          key={view.startStatus ?? 'blog'}
+          startNew={view.startStatus ? { status: view.startStatus } : undefined}
+          onBack={() => setView({ kind: 'OVERVIEW' })}
+        />
       </div>
     )
   }
@@ -217,11 +235,11 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
           </div>
           <div className="today-stat">
             <span className="today-stat__label">План</span>
-            <span className="today-stat__value">{stats.plannedMinutes} мин</span>
+            <span className="today-stat__value">{formatMinutes(stats.plannedMinutes)}</span>
           </div>
           <div className="today-stat">
             <span className="today-stat__label">Факт</span>
-            <span className="today-stat__value">{stats.actualMinutes} мин</span>
+            <span className="today-stat__value">{formatMinutes(stats.actualMinutes)}</span>
           </div>
           <div className="today-stat">
             <span className="today-stat__label">Баллы</span>
@@ -229,8 +247,25 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
           </div>
         </div>
 
+        <QuickAdd
+          label="Новая задача на сегодня"
+          placeholder="+ Задача"
+          submitLabel="Добавить задачу"
+          onAdd={(title) =>
+            repository.addTask(
+              makeTask({
+                id: newId(),
+                title,
+                horizon: 'DAY',
+                dueDate: today,
+                createdAtMillis: Date.now(),
+              }),
+            )
+          }
+        />
+
         {todayTasks.length === 0 && (
-          <div className="panel__text">На сегодня задач нет — можно добавить на вкладке «День».</div>
+          <div className="panel__text">На сегодня задач нет — добавьте первую в поле выше.</div>
         )}
         {activeTask && (
           <div className="dashboard-today__now">
@@ -287,60 +322,96 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
 
           {!collapsed.blog && (
             <div className="dash-card__body">
-              <div className="dash-metrics">
-                <div className="dash-metric">
-                  <span className="dash-metric__label">Опубликовано / цель</span>
-                  <span className="dash-metric__value">
-                    {blogDone}/{blogGoal.target || '—'}
-                  </span>
-                  <span className="dash-metric__sub">{blogGoal.period}</span>
+              {data.blogPosts.length === 0 ? (
+                <div className="dash-empty">
+                  <div className="dash-empty__title">Постов пока нет</div>
+                  <p className="panel__text">
+                    Начните с идеи или черновика — цель, ритм и календарь появятся здесь.
+                  </p>
+                  <button
+                    type="button"
+                    className="button button--primary"
+                    onClick={() => setView({ kind: 'BLOG', startStatus: 'DRAFT' })}
+                  >
+                    Создать первый пост
+                  </button>
                 </div>
-                <div className="dash-metric">
-                  <span className="dash-metric__label">В работе</span>
-                  <span className="dash-metric__value">{blogSummary.inWork}</span>
-                </div>
-                <div className="dash-metric">
-                  <span className="dash-metric__label">Бэклог</span>
-                  <span className="dash-metric__value">{blogSummary.backlog}</span>
-                </div>
-                <div className="dash-metric">
-                  <span className="dash-metric__label">Ближайшая публикация</span>
-                  <span className={`dash-metric__value ${blogTone ? `deadline--${blogTone}` : ''}`}>
-                    {blogSummary.nextPost?.deadline ? shortDayMonth(blogSummary.nextPost.deadline) : '—'}
-                  </span>
-                  <span className="dash-metric__sub">
-                    {blogSummary.nextPost?.title || 'нет запланированных'}
-                  </span>
-                </div>
-                <div className="dash-metric">
-                  <span className="dash-metric__label">Ритм за 4 недели</span>
-                  <span className="dash-metric__value">
-                    {blogSummary.rhythm
-                      .slice(-4)
-                      .map((cell) => cell.count)
-                      .join(' · ')}
-                  </span>
-                </div>
-              </div>
-              <QuickAdd
-                label="Новая идея в блоге"
-                placeholder="Быстро добавить идею"
-                submitLabel="Добавить идею"
-                onAdd={(title) =>
-                  repository.saveBlogPost({
-                    id: newId(),
-                    title,
-                    status: 'IDEA',
-                    tags: [],
-                    deadline: null,
-                    publishedAt: null,
-                    wordCount: 0,
-                    url: '',
-                    views: 0,
-                    readRate: 0,
-                  })
-                }
-              />
+              ) : (
+                <>
+                  <div className="dash-metrics">
+                    <div className="dash-metric">
+                      <span className="dash-metric__label">Опубликовано / цель</span>
+                      {blogGoal.target > 0 ? (
+                        <>
+                          <span className="dash-metric__value">
+                            {blogDone}/{blogGoal.target}
+                          </span>
+                          <span className="dash-metric__sub">{blogGoal.period}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span className="dash-metric__value">{blogDone}</span>
+                          <button
+                            type="button"
+                            className="text-button dash-goal-cta"
+                            onClick={() => setView({ kind: 'BLOG' })}
+                          >
+                            Задать цель
+                          </button>
+                        </>
+                      )}
+                    </div>
+                    <div className="dash-metric">
+                      <span className="dash-metric__label">В работе</span>
+                      <span className="dash-metric__value">{blogSummary.inWork}</span>
+                    </div>
+                    <div className="dash-metric">
+                      <span className="dash-metric__label">Бэклог</span>
+                      <span className="dash-metric__value">{blogSummary.backlog}</span>
+                    </div>
+                    <div className="dash-metric">
+                      <span className="dash-metric__label">Ближайшая публикация</span>
+                      <span className={`dash-metric__value ${blogTone ? `deadline--${blogTone}` : ''}`}>
+                        {blogSummary.nextPost?.deadline ? shortDayMonth(blogSummary.nextPost.deadline) : '—'}
+                      </span>
+                      <span className="dash-metric__sub">
+                        {blogSummary.nextPost?.title || 'нет запланированных'}
+                      </span>
+                    </div>
+                    <div className="dash-metric">
+                      <span className="dash-metric__label">Ритм за 4 недели</span>
+                      <span className="blog-rhythm" role="img" aria-label="Ритм публикаций за 4 недели">
+                        {blogSummary.rhythm.slice(-4).map((cell) => (
+                          <span
+                            key={cell.weekStart}
+                            className={cell.count > 0 ? 'blog-rhythm__bar is-active' : 'blog-rhythm__bar'}
+                            data-count={cell.count}
+                            title={`Неделя ${shortDayMonth(cell.weekStart)}: ${cell.count}`}
+                            style={{ height: `${Math.max(5, Math.min(cell.count, 4) * 7)}px` }}
+                          />
+                        ))}
+                      </span>
+                      <span className="dash-metric__sub">точки — недели с публикациями</span>
+                    </div>
+                  </div>
+                  <div className="dash-actions">
+                    <button
+                      type="button"
+                      className="button button--small"
+                      onClick={() => setView({ kind: 'BLOG', startStatus: 'IDEA' })}
+                    >
+                      + Идея
+                    </button>
+                    <button
+                      type="button"
+                      className="button button--small"
+                      onClick={() => setView({ kind: 'BLOG', startStatus: 'DRAFT' })}
+                    >
+                      + Черновик
+                    </button>
+                  </div>
+                </>
+              )}
             </div>
           )}
         </section>
@@ -382,9 +453,13 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                 >
                   <span className="family-widget-row__title">Бюджет</span>
                   <span className="family-widget-row__text">
-                    Потрачено {formatMoney(budgetSummary.actual)} из {formatMoney(budgetSummary.planned)}
+                    {budgetSummary.planned > 0
+                      ? `Потрачено ${formatMoney(budgetSummary.actual)} из ${formatMoney(budgetSummary.planned)}`
+                      : `Потрачено ${formatMoney(budgetSummary.actual)} · лимит не задан`}
                   </span>
-                  <ProgressBar percent={budgetPercent} label="Потрачено от плана" />
+                  {budgetSummary.planned > 0 && (
+                    <ProgressBar percent={budgetPercent} label="Потрачено от плана" />
+                  )}
                   {budgetSummary.nearestPayment && (
                     <span className="family-widget-row__sub">
                       Ближайший платёж: {budgetSummary.nearestPayment.title || 'платёж'} ·{' '}
@@ -394,23 +469,32 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                     </span>
                   )}
                 </button>
-                {budgetSummary.nearestPayment && (
+                <div className="family-widget-row__actions">
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() =>
-                      repository.saveBudgetItem({
-                        ...budgetSummary.nearestPayment!,
-                        actual:
-                          budgetSummary.nearestPayment!.planned > 0
-                            ? budgetSummary.nearestPayment!.planned
-                            : 1,
-                      })
-                    }
+                    onClick={() => setView({ kind: 'FAMILY', tab: 'BUDGET' })}
                   >
-                    Оплатить
+                    + Расход
                   </button>
-                )}
+                  {budgetSummary.nearestPayment && (
+                    <button
+                      type="button"
+                      className="button button--small"
+                      onClick={() =>
+                        repository.saveBudgetItem({
+                          ...budgetSummary.nearestPayment!,
+                          actual:
+                            budgetSummary.nearestPayment!.planned > 0
+                              ? budgetSummary.nearestPayment!.planned
+                              : 1,
+                        })
+                      }
+                    >
+                      Оплатить
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="family-widget-row">
@@ -434,15 +518,24 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                     </span>
                   )}
                 </button>
-                {nearestHealth && (
+                <div className="family-widget-row__actions">
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() => repository.completeHealthEvent(nearestHealth.id)}
+                    onClick={() => setView({ kind: 'FAMILY', tab: 'HEALTH' })}
                   >
-                    Готово
+                    + Прививка
                   </button>
-                )}
+                  {nearestHealth && (
+                    <button
+                      type="button"
+                      className="button button--small"
+                      onClick={() => repository.completeHealthEvent(nearestHealth.id)}
+                    >
+                      Готово
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="family-widget-row">
@@ -460,6 +553,15 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                     {pulse.topic ? `Тема для разговора: ${pulse.topic}` : 'Тема для разговора: пока нет'}
                   </span>
                 </button>
+                <div className="family-widget-row__actions">
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => setView({ kind: 'FAMILY', tab: 'RELATIONSHIPS' })}
+                  >
+                    + Чек-ин
+                  </button>
+                </div>
               </div>
 
               <div className="family-widget-row">
@@ -479,15 +581,24 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                     </span>
                   )}
                 </button>
-                {nearestChore && (
+                <div className="family-widget-row__actions">
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() => repository.completeChore(nearestChore.id)}
+                    onClick={() => setView({ kind: 'FAMILY', tab: 'CHORES' })}
                   >
-                    Готово
+                    + Дело
                   </button>
-                )}
+                  {nearestChore && (
+                    <button
+                      type="button"
+                      className="button button--small"
+                      onClick={() => repository.completeChore(nearestChore.id)}
+                    >
+                      Готово
+                    </button>
+                  )}
+                </div>
               </div>
 
               <div className="family-widget-row">
@@ -508,6 +619,15 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                     </span>
                   )}
                 </button>
+                <div className="family-widget-row__actions">
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => setView({ kind: 'FAMILY', tab: 'EVENTS' })}
+                  >
+                    + Событие
+                  </button>
+                </div>
               </div>
             </div>
           )}

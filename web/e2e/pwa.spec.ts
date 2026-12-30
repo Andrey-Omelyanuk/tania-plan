@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addTask, card, openApp } from './helpers'
+import { addTask, card, openApp, openTab } from './helpers'
 
 test('приложение работает без интернета', async ({ page, context }) => {
   await page.goto('/')
@@ -26,9 +26,11 @@ test('приложение не обращается ни к каким адре
 
   await openApp(page)
   await addTask(page, { title: 'Проверка сети', start: '09:00', minutes: 30 })
-  for (const tab of ['Обзор', 'Периоды', 'Шаблоны', 'Режим', 'Настройки', 'День']) {
-    await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name: tab }).click()
+  for (const tab of ['Обзор', 'Периоды', 'Прогресс', 'День']) {
+    await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name: tab, exact: true }).click()
   }
+  await openTab(page, 'Шаблоны')
+  await openTab(page, 'Настройки')
 
   expect(foreign).toEqual([])
 })

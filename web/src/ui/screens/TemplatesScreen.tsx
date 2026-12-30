@@ -20,6 +20,7 @@ export function TemplatesScreen({
   onAddSchedule,
   onUpdateSchedule,
   onDeleteSchedule,
+  onOpenDay,
 }: {
   date: LocalDate
   today: LocalDate
@@ -30,6 +31,7 @@ export function TemplatesScreen({
   onAddSchedule: (rule: ScheduleRule) => void
   onUpdateSchedule: (rule: ScheduleRule) => void
   onDeleteSchedule: (ruleId: string) => void
+  onOpenDay?: () => void
 }) {
   const [section, setSection] = useState<'TEMPLATES' | 'SCHEDULE'>('TEMPLATES')
   const [editorRule, setEditorRule] = useState<ScheduleRule | null | undefined>(undefined)
@@ -61,7 +63,15 @@ export function TemplatesScreen({
       {section === 'TEMPLATES' ? (
         <div className="list">
           {data.templates.length === 0 ? (
-            <EmptyState title="Шаблонов пока нет" text="Откройте задачу и нажмите «В шаблон»." />
+            <EmptyState
+              title="Шаблонов пока нет"
+              text="Откройте задачу и нажмите «В шаблон»."
+              actions={
+                onOpenDay
+                  ? [{ label: 'Перейти к задачам', onClick: onOpenDay }]
+                  : undefined
+              }
+            />
           ) : (
             data.templates.map((template) => (
               <div className="template-card" key={template.id}>
@@ -89,6 +99,7 @@ export function TemplatesScreen({
               <EmptyState
                 title="Расписания пока нет"
                 text="Добавьте повторяющуюся задачу — она будет появляться в нужные дни."
+                actions={[{ label: 'Создать расписание', onClick: () => setEditorRule(null) }]}
               />
             ) : (
               data.schedules.map((rule) => (

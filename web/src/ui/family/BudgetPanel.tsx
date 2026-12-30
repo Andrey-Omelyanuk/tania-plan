@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent } from 'react'
+import { useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   BUDGET_CATEGORIES,
   BUDGET_CATEGORY_LABEL,
@@ -28,6 +28,13 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
   const [planned, setPlanned] = useState('')
   const [actual, setActual] = useState('')
   const [date, setDate] = useState(today)
+  const [editingLimit, setEditingLimit] = useState<BudgetCategory | null>(null)
+  const [limitDraft, setLimitDraft] = useState('')
+  const [showSetup, setShowSetup] = useState(false)
+  const [setupCategory, setSetupCategory] = useState<BudgetCategory>('GROCERIES')
+  const [setupLimit, setSetupLimit] = useState('')
+  const titleRef = useRef<HTMLInputElement>(null)
+  const formRef = useRef<HTMLElement>(null)
   const query = search.trim().toLowerCase()
 
   const matches = (item: (typeof data.budgetItems)[number]) =>
@@ -38,6 +45,80 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
 
   const percent =
     summary.planned <= 0 ? 0 : Math.min(Math.round((summary.actual / summary.planned) * 100), 100)
+  const overTotal = summary.planned > 0 && summary.actual > summary.planned
+
+  const focusForm = (nextType: BudgetItemType) => {
+    setType(nextType)
+    setDate(today)
+    formRef.current?.scrollIntoView({ block: 'center' })
+    titleRef.current?.focus()
+  }
+
+  const setCategoryLimit = (target: BudgetCategory, limit: number) => {
+    if (limit < 0) return
+    const current = data.budgetItems.filter(
+      (item) =>
+        item.type === 'EXPENSE' &&
+        item.category === target &&
+        item.date >= summary.monthStart &&
+        item.date <= summary.monthEnd,
+    )
+    if (current.length > 0) {
+      const [first, ...rest] = current
+      repository.saveBudgetItem({ ...first!, planned: limit })
+      for (const item of rest) repository.saveBudgetItem({ ...item, planned: 0 })
+    } else if (limit > 0) {
+      repository.saveBudgetItem({
+        id: newId(),
+        category: target,
+        title: `Лимит: ${BUDGET_CATEGORY_LABEL[target]}`,
+        planned: limit,
+        actual: 0,
+        date: today,
+        type: 'EXPENSE',
+      })
+    }
+  }
+
+  const beginLimit = (target: BudgetCategory, current: number) => {
+    setEditingLimit(target)
+    setLimitDraft(current > 0 ? String(current) : '')
+  }
+
+  const saveLimit = (target: BudgetCategory) => {
+    setCategoryLimit(target, Math.max(0, Number(limitDraft) || 0))
+    setEditingLimit(null)
+  }
+
+  const renderLimitEditor = (target: BudgetCategory, current: number) =>
+    editingLimit === target ? (
+      <div className="budget-limit-editor">
+        <input
+          className="input input--small"
+          inputMode="numeric"
+          aria-label={`Лимит категории ${BUDGET_CATEGORY_LABEL[target]}`}
+          placeholder="Лимит, ₽"
+          value={limitDraft}
+          onChange={(event) => setLimitDraft(event.target.value.replace(/[^\d]/g, ''))}
+          onKeyDown={(event) => event.key === 'Enter' && saveLimit(target)}
+        />
+        <button type="button" className="button button--small button--primary" onClick={() => saveLimit(target)}>
+          Сохранить
+        </button>
+        <button type="button" className="button button--small" onClick={() => setEditingLimit(null)}>
+          Отмена
+        </button>
+      </div>
+    ) : (
+      <button
+        type="button"
+        className="text-button budget-limit-button"
+        aria-label={`${current > 0 ? 'Изменить' : 'Задать'} лимит: ${BUDGET_CATEGORY_LABEL[target]}`}
+        onClick={() => beginLimit(target, current)}
+      >
+        {current > 0 ? 'Изменить лимит' : 'Задать лимит'}
+      </button>
+    )
 
   const addItem = (event: FormEvent) => {
     event.preventDefault()
@@ -58,6 +139,9 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
     setActual('')
   }
 
+  const activeRows = summary.rows.filter((row) => row.planned > 0 || row.actual > 0)
+  const emptyRows = summary.rows.filter((row) => row.planned === 0 && row.actual === 0)
+
   const records = [...data.budgetItems]
     .filter(matches)
     .sort((a, b) => b.date.localeCompare(a.date))
@@ -66,37 +150,144 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
     <div className="family-panel budget-panel">
       <section className="panel">
         <div className="panel__title">Бюджет месяца</div>
+        <div className="budget-actions">
+          <button type="button" className="button button--primary button--small" onClick={() => focusForm('EXPENSE')}>
+            + Расход
+          </button>
+          <button type="button" className="button button--small" onClick={() => focusForm('PAYMENT')}>
+            + Платёж
+          </button>
+        </div>
         <div className="budget-total">
-          <div className="budget-total__numbers">
-            Потрачено {formatMoney(summary.actual)} из {formatMoney(summary.planned)}
-          </div>
-          <ProgressBar percent={percent} label="Потрачено от плана" />
-        </div>
-        <div className="budget-categories" role="list" aria-label="Категории бюджета">
-          {summary.rows.map((row) => {
-            const rowPercent =
-              row.planned <= 0 ? 0 : Math.min(Math.round((row.actual / row.planned) * 100), 100)
-            const over = row.planned > 0 && row.actual > row.planned
-            return (
-              <div className="budget-category" key={row.category} role="listitem">
-                <div className="budget-category__head">
-                  <span className="budget-category__name">{BUDGET_CATEGORY_LABEL[row.category]}</span>
-                  <span className="budget-category__value">
-                    {formatMoney(row.actual)} / {formatMoney(row.planned)}
-                  </span>
-                </div>
-                <ProgressBar percent={rowPercent} label={`${BUDGET_CATEGORY_LABEL[row.category]}: факт от плана`} />
-                {over && <span className="budget-category__over">лимит превышен</span>}
+          {summary.planned > 0 ? (
+            <>
+              <div className="budget-total__numbers">
+                Потрачено {formatMoney(summary.actual)} из {formatMoney(summary.planned)}
               </div>
-            )
-          })}
+              <ProgressBar percent={percent} label="Потрачено от плана" />
+              {overTotal && (
+                <div className="budget-warning">
+                  Лимит превышен на {formatMoney(summary.actual - summary.planned)}
+                </div>
+              )}
+            </>
+          ) : (
+            <div className="budget-total__empty">
+              <div className="budget-total__numbers">
+                Потрачено {formatMoney(summary.actual)} · лимит не задан
+              </div>
+              <button
+                type="button"
+                className="button button--small"
+                onClick={() => setShowSetup((open) => !open)}
+              >
+                Задать бюджет
+              </button>
+            </div>
+          )}
         </div>
+
+        {showSetup && (
+          <div className="budget-setup">
+            <div className="row-fields">
+              <Field label="Категория бюджета">
+                <select
+                  className="input"
+                  aria-label="Категория бюджета"
+                  value={setupCategory}
+                  onChange={(event) => setSetupCategory(event.target.value as BudgetCategory)}
+                >
+                  {BUDGET_CATEGORIES.map((value) => (
+                    <option key={value} value={value}>
+                      {BUDGET_CATEGORY_LABEL[value]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Лимит, ₽">
+                <input
+                  className="input"
+                  inputMode="numeric"
+                  aria-label="Лимит бюджета"
+                  placeholder="Например, 15000"
+                  value={setupLimit}
+                  onChange={(event) => setSetupLimit(event.target.value.replace(/[^\d]/g, ''))}
+                />
+              </Field>
+            </div>
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => {
+                setCategoryLimit(setupCategory, Math.max(0, Number(setupLimit) || 0))
+                setSetupLimit('')
+                setShowSetup(false)
+              }}
+            >
+              Сохранить бюджет
+            </button>
+          </div>
+        )}
+
+        {activeRows.length > 0 && (
+          <div className="budget-categories" role="list" aria-label="Категории бюджета">
+            {activeRows.map((row) => {
+              const rowPercent =
+                row.planned <= 0 ? 0 : Math.min(Math.round((row.actual / row.planned) * 100), 100)
+              const over = row.planned > 0 && row.actual > row.planned
+              return (
+                <div className="budget-category" key={row.category} role="listitem">
+                  <div className="budget-category__head">
+                    <span className="budget-category__name">{BUDGET_CATEGORY_LABEL[row.category]}</span>
+                    <span className="budget-category__value">
+                      {row.planned > 0
+                        ? `${formatMoney(row.actual)} / ${formatMoney(row.planned)}`
+                        : `${formatMoney(row.actual)} · без лимита`}
+                    </span>
+                  </div>
+                  {row.planned > 0 ? (
+                    <ProgressBar percent={rowPercent} label={`${BUDGET_CATEGORY_LABEL[row.category]}: факт от плана`} />
+                  ) : null}
+                  {over && (
+                    <span className="budget-category__over">
+                      Превышение на {formatMoney(row.actual - row.planned)}
+                    </span>
+                  )}
+                  {renderLimitEditor(row.category, row.planned)}
+                </div>
+              )
+            })}
+          </div>
+        )}
+
+        {emptyRows.length > 0 && (
+          <details className="budget-empty-categories">
+            <summary>Остальные / без лимита ({emptyRows.length})</summary>
+            <div className="budget-empty-list" role="list" aria-label="Категории без лимита">
+              {emptyRows.map((row) => (
+                <div className="budget-empty-row" key={row.category} role="listitem">
+                  <span>{BUDGET_CATEGORY_LABEL[row.category]}</span>
+                  {renderLimitEditor(row.category, row.planned)}
+                </div>
+              ))}
+            </div>
+          </details>
+        )}
       </section>
 
       <section className="panel">
         <div className="panel__title">Ближайшие обязательные платежи</div>
         {summary.payments.length === 0 ? (
-          <div className="panel__text">Обязательных платежей нет.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Обязательных платежей нет.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => focusForm('PAYMENT')}
+            >
+              Добавить платёж
+            </button>
+          </div>
         ) : (
           <div className="budget-payments">
             {summary.payments.slice(0, 6).map((payment) => (
@@ -125,7 +316,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
         )}
       </section>
 
-      <section className="panel">
+      <section className="panel" ref={formRef}>
         <div className="panel__title">Добавить запись</div>
         <form className="family-form" onSubmit={addItem}>
           <div className="row-fields">
@@ -160,6 +351,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
           </div>
           <Field label="Название">
             <input
+              ref={titleRef}
               className="input"
               aria-label="Название записи бюджета"
               placeholder={type === 'PAYMENT' ? 'Например, Квартплата' : 'Например, Продукты'}
@@ -207,7 +399,16 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
       <section className="panel">
         <div className="panel__title">Записи бюджета</div>
         {records.length === 0 ? (
-          <div className="panel__text">Записей не найдено.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Записей не найдено.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => focusForm('EXPENSE')}
+            >
+              Добавить запись
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {records.map((item) => (

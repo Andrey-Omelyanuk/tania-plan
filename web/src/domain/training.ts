@@ -1,3 +1,5 @@
+import { isoDayOfWeek, type LocalDate } from './dates'
+
 export const TRAINING_DAYS: ReadonlyArray<readonly [number, string]> = [
   [1, 'Пн'],
   [2, 'Вт'],
@@ -127,20 +129,38 @@ export function trainingWeekMark(
   return exercise.marks[weekIndex]?.[setIndex] ?? ''
 }
 
-function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
-  const active = workout.exercises.filter((exercise) => exercise.sets > 0)
-  if (active.length === 0) return false
-  return active.every((exercise) => {
+function weekCells(workout: TrainingWorkout, weekIndex: number): { done: number; total: number } {
+  let done = 0
+  let total = 0
+  for (const exercise of workout.exercises) {
+    if (exercise.sets <= 0) continue
     for (let setIndex = 0; setIndex < exercise.sets; setIndex += 1) {
       if (exercise.kind === 'OFP') {
-        if (trainingWeekMark(exercise, weekIndex, setIndex) === '') return false
+        total += 1
+        if (trainingWeekMark(exercise, weekIndex, setIndex) !== '') done += 1
       } else {
-        if (trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() === '') return false
-        if (trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() === '') return false
+        total += 2
+        if (trainingWeekValue(exercise, 'weights', weekIndex, setIndex).trim() !== '') done += 1
+        if (trainingWeekValue(exercise, 'reps', weekIndex, setIndex).trim() !== '') done += 1
       }
     }
-    return true
-  })
+  }
+  return { done, total }
+}
+
+function weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
+  const cells = weekCells(workout, weekIndex)
+  return cells.total > 0 && cells.done === cells.total
+}
+
+export type TrainingStatus = 'DONE' | 'PLANNED' | 'MISSED'
+
+export interface TrainingProgress {
+  readonly completedWeeks: number
+  readonly currentWeek: number
+  readonly totalWeeks: number
+  readonly weekPercent: number
+  readonly status: TrainingStatus
 }
 
 export const TrainingEngine = {
@@ -154,6 +174,25 @@ export const TrainingEngine = {
     if (workout.weekCount >= 52) return workout
     if (!weekIsFilled(workout, workout.weekCount - 1)) return workout
     return { ...workout, weekCount: workout.weekCount + 1 }
+  },
+
+  weekIsFilled(workout: TrainingWorkout, weekIndex: number): boolean {
+    return weekIsFilled(workout, weekIndex)
+  },
+
+  /** Card summary: which week is current, filled share and whether the plan is done or missed. */
+  progress(workout: TrainingWorkout, today: LocalDate): TrainingProgress {
+    const totalWeeks = Math.max(workout.weekCount, 1)
+    let completedWeeks = 0
+    while (completedWeeks < totalWeeks && weekIsFilled(workout, completedWeeks)) completedWeeks += 1
+    const allDone = completedWeeks >= totalWeeks
+    const currentWeek = allDone ? totalWeeks : completedWeeks + 1
+    const cells = weekCells(workout, currentWeek - 1)
+    const weekPercent = cells.total === 0 ? 0 : Math.round((cells.done / cells.total) * 100)
+    let status: TrainingStatus = 'PLANNED'
+    if (allDone) status = 'DONE'
+    else if (isoDayOfWeek(today) > workout.dayOfWeek && cells.done === 0) status = 'MISSED'
+    return { completedWeeks, currentWeek, totalWeeks, weekPercent, status }
   },
 
   /** Copies the previous week's kg values into the current week, keeping reps empty. */

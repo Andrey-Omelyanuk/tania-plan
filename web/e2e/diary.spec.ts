@@ -16,8 +16,8 @@ async function enterDay(page: Page, date: string, label: string, expenditure: st
 
 test('в статистике есть вкладка «Дневник прогресса»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Режим')
-  const sections = page.getByRole('radiogroup', { name: 'Раздел режима' })
+  await openTab(page, 'Прогресс')
+  const sections = page.getByRole('radiogroup', { name: 'Раздел прогресса' })
   await expect(sections.getByRole('radio', { name: 'Статистика', exact: true })).toBeVisible()
   await sections.getByRole('radio', { name: 'Дневник прогресса', exact: true }).click()
 

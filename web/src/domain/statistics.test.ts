@@ -85,4 +85,36 @@ describe('StatisticsTest', () => {
     expect(t.durationMinutes).toBe(60)
     expect(PointsEngine.actualMinutes(entries, 't')).toBe(30)
   })
+
+  test('динамика по неделе раскладывает план, факт и баллы по дням и сравнивает с прошлой неделей', () => {
+    const todayTask = task('today', monday, { duration: 60 })
+    const other = task('other', localDate(2026, 11, 10), { duration: 120 })
+    const previous = task('prev', localDate(2026, 11, 2), { duration: 30 })
+    const dynamic = StatisticsEngine.series({
+      tasks: [todayTask, other, previous],
+      entries: [entry('e1', 'today', monday, 45), entry('e2', 'other', localDate(2026, 11, 10), 60), entry('e3', 'prev', localDate(2026, 11, 2), 30)],
+      period: 'WEEK',
+      anchor: monday,
+    })
+
+    expect(dynamic.buckets).toHaveLength(7)
+    expect(dynamic.buckets[0]).toMatchObject({
+      date: monday,
+      plannedMinutes: 60,
+      actualMinutes: 45,
+      points: 45,
+      completedTasks: 0,
+      totalTasks: 1,
+    })
+    expect(dynamic.buckets[1]).toMatchObject({ date: '2026-11-10', plannedMinutes: 120, actualMinutes: 60 })
+    expect(dynamic.current).toMatchObject({ plannedMinutes: 180, actualMinutes: 105, points: 105 })
+    expect(dynamic.previous).toMatchObject({ plannedMinutes: 30, actualMinutes: 30, points: 30 })
+  })
+
+  test('динамика по году показывает двенадцать месяцев', () => {
+    const dynamic = StatisticsEngine.series({ tasks: [], entries: [], period: 'YEAR', anchor: monday })
+    expect(dynamic.buckets).toHaveLength(12)
+    expect(dynamic.buckets[0]!.date).toBe('2026-01-01')
+    expect(dynamic.buckets[11]!.date).toBe('2026-12-01')
+  })
 })

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState, type ComponentType } from 're
 import { MINUTES_PER_DAY, Periods, dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType, type TrainingWorkout } from '../domain'
 import { InvalidDataError } from '../data/serialization'
 import { newId } from '../data/ids'
-import { Toast } from './components'
+import { Sheet, Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
@@ -15,15 +15,13 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { StatsScreen } from './screens/StatsScreen'
 import { TemplatesScreen } from './screens/TemplatesScreen'
 
-type Tab = 'DAY' | 'OVERVIEW' | 'PERIODS' | 'TEMPLATES' | 'STATS' | 'SETTINGS'
+type Tab = 'DAY' | 'OVERVIEW' | 'PERIODS' | 'PROGRESS' | 'TEMPLATES' | 'SETTINGS'
 
 const TABS: ReadonlyArray<readonly [Tab, string, ComponentType<{ size?: number }>]> = [
   ['DAY', 'День', DayIcon],
   ['OVERVIEW', 'Обзор', OverviewIcon],
   ['PERIODS', 'Периоды', PeriodsIcon],
-  ['TEMPLATES', 'Шаблоны', TemplatesIcon],
-  ['STATS', 'Режим', ModeIcon],
-  ['SETTINGS', 'Настройки', SettingsIcon],
+  ['PROGRESS', 'Прогресс', ModeIcon],
 ]
 
 export function App() {
@@ -33,9 +31,10 @@ export function App() {
   const today = dateOf(now, timeZone)
 
   const [tab, setTab] = useState<Tab>('DAY')
+  const [menuOpen, setMenuOpen] = useState(false)
   const [date, setDate] = useState<LocalDate>(today)
   const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
-  const [statsPeriod, setStatsPeriod] = useState<PeriodType>('DAY')
+  const [statsPeriod, setStatsPeriod] = useState<PeriodType>('WEEK')
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
   const [manualTaskIds, setManualTaskIds] = useState<string[]>([])
   const [templateTaskId, setTemplateTaskId] = useState<string | null>(null)
@@ -166,6 +165,18 @@ export function App() {
 
   return (
     <div className="app">
+      <header className="appbar">
+        <span className="appbar__brand">Планировщик</span>
+        <button
+          type="button"
+          className="button button--small appbar__menu"
+          aria-label="Меню"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen(true)}
+        >
+          Меню
+        </button>
+      </header>
       <main className="app__content">
         {tab === 'DAY' && (
           <DayScreen
@@ -237,9 +248,10 @@ export function App() {
               )
             }}
             onDeleteSchedule={setScheduleToDelete}
+            onOpenDay={() => setTab('DAY')}
           />
         )}
-        {tab === 'STATS' && (
+        {tab === 'PROGRESS' && (
           <StatsScreen
             date={date}
             today={today}
@@ -288,6 +300,35 @@ export function App() {
           </button>
         ))}
       </nav>
+
+      {menuOpen && (
+        <Sheet open title="Меню" onClose={() => setMenuOpen(false)}>
+          <div className="menu-list">
+            <button
+              type="button"
+              className={tab === 'TEMPLATES' ? 'menu-item is-active' : 'menu-item'}
+              onClick={() => {
+                setTab('TEMPLATES')
+                setMenuOpen(false)
+              }}
+            >
+              <TemplatesIcon size={20} />
+              <span>Шаблоны</span>
+            </button>
+            <button
+              type="button"
+              className={tab === 'SETTINGS' ? 'menu-item is-active' : 'menu-item'}
+              onClick={() => {
+                setTab('SETTINGS')
+                setMenuOpen(false)
+              }}
+            >
+              <SettingsIcon size={20} />
+              <span>Настройки</span>
+            </button>
+          </div>
+        </Sheet>
+      )}
 
       {detailTask && (
         <TaskDetailSheet

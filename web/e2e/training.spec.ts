@@ -285,17 +285,17 @@ test('тренировки идут по порядку дней недели', 
   await createWorkout(page)
   await page.getByRole('button', { name: 'Добавить тренировку' }).click()
   const titles = () => page.locator('.training-card__title').allTextContents()
-  await expect.poll(titles).toEqual(['Тренировка 1', 'Тренировка 2'])
+  await expect.poll(titles).toEqual(['Пн · Тренировка 1', 'Вт · Тренировка 2'])
 
   let block = await openWorkout(page, 'Тренировка 1')
   await block.getByLabel('День недели', { exact: true }).selectOption({ label: 'Ср' })
   await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
-  await expect.poll(titles).toEqual(['Тренировка 2', 'Тренировка 1'])
+  await expect.poll(titles).toEqual(['Вт · Тренировка 2', 'Ср · Тренировка 1'])
 
   block = await openWorkout(page, 'Тренировка 2')
   await block.getByLabel('День недели', { exact: true }).selectOption({ label: 'Ср' })
   await block.getByRole('button', { name: 'Закрыть', exact: true }).click()
-  await expect.poll(titles).toEqual(['Тренировка 1', 'Тренировка 2'])
+  await expect.poll(titles).toEqual(['Ср · Тренировка 1', 'Ср · Тренировка 2'])
 })
 
 test('можно добавить несколько тренировок и удалить тренировку', async ({ page }) => {

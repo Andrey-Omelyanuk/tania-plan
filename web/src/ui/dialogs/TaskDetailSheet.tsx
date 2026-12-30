@@ -199,7 +199,7 @@ export function TaskDetailSheet({
                     className={String(m) === duration ? 'chip is-active' : 'chip'}
                     onClick={() => setDuration(String(m))}
                   >
-                    {m < 60 ? `${m} мин` : m % 60 === 0 ? `${m / 60} ч` : `${Math.floor(m / 60)} ч ${m % 60}`}
+                    {formatMinutes(m)}
                   </button>
                 ))}
               </div>
@@ -279,10 +279,10 @@ export function TaskDetailSheet({
         <div className="tracking">
           <div className="tracking__time" data-testid="tracking-elapsed">
             <span className="pulse" aria-hidden="true" />
-            Идёт трекинг: {activeElapsed} мин
+            Идёт трекинг: {formatMinutes(activeElapsed)}
             {(() => {
               const overtime = TrackingEngine.overtimeMinutes(session, task, now, timeZone)
-              return overtime > 0 ? <span className="tracking__overtime"> · переработка {overtime} мин</span> : null
+              return overtime > 0 ? <span className="tracking__overtime"> · переработка {formatMinutes(overtime)}</span> : null
             })()}
           </div>
           <button className="button button--primary button--wide" onClick={() => onStopTracking(session.id)}>

@@ -59,12 +59,26 @@ export async function editTask(page: Page, sheet: Locator, edits: TaskEdits) {
 
 export async function addTask(
   page: Page,
-  { title, start, minutes, importance }: { title: string; start?: string; minutes?: number; importance?: string },
+  {
+    title,
+    start,
+    minutes,
+    importance,
+    horizon,
+    due,
+  }: {
+    title: string
+    start?: string
+    minutes?: number
+    importance?: string
+    horizon?: string
+    due?: string
+  },
 ) {
   await quickAdd(page, title)
-  if (!start && minutes === undefined && !importance) return
+  if (!start && minutes === undefined && !importance && !horizon && !due) return
   const sheet = await openUnscheduledTask(page, title)
-  await editTask(page, sheet, { importance, start, minutes })
+  await editTask(page, sheet, { importance, start, minutes, horizon, due })
 }
 
 export function card(page: Page, title: string) {
@@ -72,7 +86,12 @@ export function card(page: Page, title: string) {
 }
 
 export async function openTab(page: Page, name: string) {
-  await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name }).click()
+  if (name === 'Шаблоны' || name === 'Настройки') {
+    await page.getByRole('button', { name: 'Меню', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Меню' }).getByRole('button', { name, exact: true }).click()
+    return
+  }
+  await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name, exact: true }).click()
 }
 
 /** Waits until the latest state containing the marker reaches IndexedDB before reloading. */
@@ -105,10 +124,10 @@ export async function waitForSaved(page: Page, fragment: string) {
 
 export async function openMode(
   page: Page,
-  section: 'Дневник прогресса' | 'Тренинг' | 'Семейное' | 'Статистика' = 'Дневник прогресса',
+  section: 'Дневник прогресса' | 'Тренинг' | 'Семья' | 'Статистика' = 'Дневник прогресса',
 ) {
-  await openTab(page, 'Режим')
-  await page.getByRole('radiogroup', { name: 'Раздел режима' }).getByRole('radio', { name: section, exact: true }).click()
+  await openTab(page, 'Прогресс')
+  await page.getByRole('radiogroup', { name: 'Раздел прогресса' }).getByRole('radio', { name: section, exact: true }).click()
 }
 
 function escapeRegExp(text: string): string {

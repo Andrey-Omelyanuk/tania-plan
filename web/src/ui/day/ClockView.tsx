@@ -9,7 +9,13 @@ import {
   type Point,
   type TrackingSession,
 } from '../../domain'
-import { formatMinutes, pluralTasks, taskAccentColor } from '../format'
+import {
+  IMPORTANCE_LABEL,
+  formatCoefficient,
+  formatMinutes,
+  pluralTasks,
+  taskAccentColor,
+} from '../format'
 import { timeZone } from '../PlannerContext'
 import { TrackingButton, type TimelineActions } from './Timeline'
 import { useLongPressDrag } from './useLongPressDrag'
@@ -75,6 +81,19 @@ export function ClockView({
         aria-label={`Часы бодрствования ${formatMinuteOfDay(wake)}–${formatMinuteOfDay(sleep)}`}
       >
         <circle className="clock__face" cx={CENTER.x} cy={CENTER.y} r={FACE_RADIUS} />
+        <path
+          className="clock__night"
+          d={arcPath(-14, 14, FACE_RADIUS - 9)}
+          aria-hidden="true"
+        />
+        <text
+          className="clock__night-label"
+          x={CENTER.x}
+          y={CENTER.y - FACE_RADIUS + 12}
+          textAnchor="middle"
+        >
+          ночь
+        </text>
         {face.hourMarks.map((minute) => {
           const angle = DayClock.angleOf(minute, wake, sleep)
           const outer = DayClock.point(angle, FACE_RADIUS, CENTER)
@@ -133,9 +152,42 @@ export function ClockView({
         />
       </svg>
 
+      <div className="clock-legend" aria-label="Обозначения на циферблате">
+        <span className="clock-legend__item">
+          <i className="clock-legend__swatch clock-legend__swatch--done" /> Выполнено
+        </span>
+        <span className="clock-legend__item">
+          <i className="clock-legend__swatch clock-legend__swatch--missed" /> Пропуск
+        </span>
+        <span className="clock-legend__item">
+          <i className="clock-legend__swatch clock-legend__swatch--now" /> Идёт трекинг
+        </span>
+        <span
+          className="clock-legend__item"
+          title={`Сон и ночь ${formatMinuteOfDay(sleep)}–${formatMinuteOfDay(wake)} не входят в круг бодрствования`}
+        >
+          <i className="clock-legend__swatch clock-legend__swatch--night" /> Ночь {formatMinuteOfDay(sleep)}–
+          {formatMinuteOfDay(wake)}
+        </span>
+      </div>
+      <p className="clock-legend__hint">
+        Цвет дуги — важность задачи: важная {formatCoefficient('IMPORTANT')}, обычная{' '}
+        {formatCoefficient('NORMAL')}, неважная {formatCoefficient('UNIMPORTANT')}, ЗОЖ{' '}
+        {formatCoefficient('HEALTH')}.
+      </p>
+
       <div className="clock-list" data-testid="clock-list" aria-label="Задачи дня по времени">
         {timeline.tasks.length === 0 && (
-          <div className="day-empty">На этот день задач нет. Нажмите «+», чтобы добавить.</div>
+          <div className="day-empty">
+            <span>На этот день задач нет.</span>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('day-quick-add')?.focus()}
+            >
+              Добавить задачу
+            </button>
+          </div>
         )}
         {timeline.tasks.map(({ task }) => {
           const active = actions.activeByTask.get(task.id) ?? null
@@ -152,6 +204,9 @@ export function ClockView({
               role="button"
               tabIndex={0}
               aria-label={`${task.title}, ${formatMinuteOfDay(start)}`}
+              title={`${task.title} · ${IMPORTANCE_LABEL[task.importance]} ${formatCoefficient(task.importance)} · ${
+                task.completed ? 'выполнено' : task.notDone ? 'пропущено' : active ? 'идёт трекинг' : 'запланировано'
+              }`}
               onClick={() => actions.onTaskClick(task.id)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ') actions.onTaskClick(task.id)
@@ -161,9 +216,13 @@ export function ClockView({
                 {formatMinuteOfDay(start)}–{formatMinuteOfDay(start + task.durationMinutes)}
               </span>
               <span className="clock-row__title">{task.title}</span>
+              <span className={`clock-row__importance importance-${task.importance.toLowerCase()}`}>
+                {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
+              </span>
               {(active || fixedMinutes > 0) && (
                 <span className="card__elapsed">
-                  {fixedMinutes + activeElapsed} мин{active && overtime > 0 ? ` (+${overtime})` : ''}
+                  {formatMinutes(fixedMinutes + activeElapsed)}
+                  {active && overtime > 0 ? ` (+${formatMinutes(overtime)})` : ''}
                 </span>
               )}
               {!task.completed && !task.notDone && (
@@ -221,6 +280,7 @@ function ClockArcPath({
     onCancel: () => onDragChange(null),
   })
   const state = task.notDone ? 'is-not-done' : task.completed ? 'is-completed' : active ? 'is-tracking' : ''
+  const statusText = task.completed ? 'выполнено' : task.notDone ? 'пропуск' : active ? 'идёт трекинг' : 'запланировано'
 
   return (
     <path
@@ -237,7 +297,13 @@ function ClockArcPath({
         if (event.key === 'Enter' || event.key === ' ') onClick()
       }}
       {...gesture.props}
-    />
+    >
+      <title>
+        {task.title}: {formatMinuteOfDay(task.startMinute ?? 0)}–
+        {formatMinuteOfDay((task.startMinute ?? 0) + task.durationMinutes)} · {statusText} ·{' '}
+        {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
+      </title>
+    </path>
   )
 }
 

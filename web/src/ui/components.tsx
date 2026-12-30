@@ -1,7 +1,14 @@
 import { useEffect, useId, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from 'react'
-import type { Importance, Task } from '../domain'
+import type { Importance, LocalDate, Task } from '../domain'
 import { useBackClose } from './backStack'
-import { HORIZON_LABEL, IMPORTANCE_LABEL, dayMonth, taskAccentColor } from './format'
+import {
+  HORIZON_LABEL,
+  IMPORTANCE_LABEL,
+  formatCoefficient,
+  formatDeadline,
+  formatRemaining,
+  taskAccentColor,
+} from './format'
 import { Check, ChevronLeft, ChevronRight, Close, Plus, Trash } from './icons'
 
 export function DateNav({
@@ -69,11 +76,13 @@ export function QuickAdd({
   placeholder,
   submitLabel,
   onAdd,
+  inputId,
 }: {
   label: string
   placeholder?: string
   submitLabel: string
   onAdd: (title: string) => void
+  inputId?: string
 }) {
   const [title, setTitle] = useState('')
   const inputRef = useRef<HTMLInputElement>(null)
@@ -91,6 +100,7 @@ export function QuickAdd({
     <form className="quick-add" onSubmit={submit}>
       <input
         ref={inputRef}
+        id={inputId}
         className="input quick-add__input"
         value={title}
         placeholder={placeholder ?? label}
@@ -149,6 +159,7 @@ export interface TaskRowActions {
 export function TaskRow({
   task,
   progress,
+  today,
   onClick,
   actions,
   selectionMode = false,
@@ -158,6 +169,7 @@ export function TaskRow({
 }: {
   task: Task
   progress: number
+  today: LocalDate
   onClick: () => void
   actions?: TaskRowActions
   selectionMode?: boolean
@@ -236,8 +248,18 @@ export function TaskRow({
             {title}
           </div>
           <div className="task-row__meta">
-            <span>{HORIZON_LABEL[task.horizon]}</span>
-            {task.dueDate && <span>до {dayMonth(task.dueDate)}</span>}
+            <span className="task-chip">{HORIZON_LABEL[task.horizon]}</span>
+            <span className={`task-chip task-chip--${task.importance.toLowerCase()}`}>
+              {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
+            </span>
+            {task.dueDate && (
+              <span
+                className="task-row__deadline"
+                title={formatRemaining(task.dueDate, today)}
+              >
+                {formatDeadline(task.dueDate, today, task.completed)}
+              </span>
+            )}
             <TaskMarks task={task} />
           </div>
           <ProgressBar percent={progress} />
@@ -294,11 +316,41 @@ export function StatCard({ title, value, accent }: { title: string; value: strin
   )
 }
 
-export function EmptyState({ title, text }: { title: string; text?: string }) {
+export interface EmptyAction {
+  label: string
+  onClick: () => void
+  disabled?: boolean
+  secondary?: boolean
+}
+
+export function EmptyState({
+  title,
+  text,
+  actions,
+}: {
+  title: string
+  text?: string
+  actions?: readonly EmptyAction[]
+}) {
   return (
     <div className="empty">
       <div className="empty__title">{title}</div>
       {text && <div className="empty__text">{text}</div>}
+      {actions && actions.length > 0 && (
+        <div className="empty__actions">
+          {actions.map((action) => (
+            <button
+              key={action.label}
+              type="button"
+              className={action.secondary ? 'button' : 'button button--primary'}
+              disabled={action.disabled}
+              onClick={action.onClick}
+            >
+              {action.label}
+            </button>
+          ))}
+        </div>
+      )}
     </div>
   )
 }

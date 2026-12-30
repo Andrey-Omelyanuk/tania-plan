@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   RELATIONSHIP_RITUALS,
   FamilyEngine,
@@ -22,8 +22,17 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
   const [improvement, setImprovement] = useState('')
   const [plan, setPlan] = useState('')
   const [rituals, setRituals] = useState<string[]>([])
+  const formRef = useRef<HTMLElement>(null)
+  const moodRef = useRef<HTMLDivElement>(null)
+  const gratitudeRef = useRef<HTMLTextAreaElement>(null)
 
   const existing = FamilyEngine.checkinOn(data.relationshipCheckins, date)
+
+  const focusCheckin = (focusMood = false) => {
+    formRef.current?.scrollIntoView({ block: 'start' })
+    if (focusMood) moodRef.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    else gratitudeRef.current?.focus()
+  }
 
   // Choosing another date (or opening an existing check-in) fills the form with that week's notes.
   useEffect(() => {
@@ -80,13 +89,30 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
   return (
     <div className="family-panel relationships-panel">
       <section className="panel pulse-panel">
-        <div className="panel__title">Пульс недели</div>
+        <div className="panel__title-row">
+          <div className="panel__title">Пульс недели</div>
+          <button
+            type="button"
+            className="button button--primary button--small"
+            onClick={() => focusCheckin()}
+          >
+            Заполнить чек-ин
+          </button>
+        </div>
         <div className="pulse-summary">
           <div className="pulse-metric">
             <span className="pulse-metric__label">Настроение</span>
-            <span className="pulse-metric__value">
-              {pulse.currentWeekMood === null ? '—' : `${formatPoints(pulse.currentWeekMood)}/5`}
-            </span>
+            {pulse.currentWeekMood === null ? (
+              <button
+                type="button"
+                className="pulse-mood-cta"
+                onClick={() => focusCheckin(true)}
+              >
+                Оценить 1–5
+              </button>
+            ) : (
+              <span className="pulse-metric__value">{`${formatPoints(pulse.currentWeekMood)}/5`}</span>
+            )}
           </div>
           <div className="pulse-metric">
             <span className="pulse-metric__label">Ритуалы</span>
@@ -104,7 +130,25 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
 
         <div className="pulse-chart">
           {moodPoints.length === 0 ? (
-            <div className="panel__text">Добавьте первый недельный чек-ин, чтобы увидеть тренд.</div>
+            <div
+              className="pulse-chart__skeleton"
+              role="img"
+              aria-label="Здесь появится тренд пульса после первого чек-ина"
+            >
+              <svg className="pulse-chart__svg" viewBox="0 0 240 60" aria-hidden="true">
+                <line x1="6" y1="54" x2="234" y2="54" className="pulse-chart__axis" />
+                <line x1="6" y1="32" x2="234" y2="32" className="pulse-chart__axis" />
+                <line x1="6" y1="10" x2="234" y2="10" className="pulse-chart__axis" />
+                <polyline
+                  points="6,44 40,36 74,40 108,26 142,32 176,22 234,30"
+                  className="pulse-chart__skeleton-line"
+                />
+                {[6, 44, 82, 120, 158, 196, 234].map((x, index) => (
+                  <circle key={x} cx={x} cy={[44, 36, 40, 26, 32, 22, 30][index]} r="3" className="pulse-chart__skeleton-point" />
+                ))}
+              </svg>
+              <div className="panel__text">Здесь появится тренд пульса после первого чек-ина.</div>
+            </div>
           ) : (
             <svg
               className="pulse-chart__svg"
@@ -137,7 +181,7 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
         </p>
       </section>
 
-      <section className="panel">
+      <section className="panel" ref={formRef}>
         <div className="panel__title">Недельный чек-ин</div>
         <form className="family-form" onSubmit={save}>
           <Field label="Дата чек-ина">
@@ -151,7 +195,7 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
           </Field>
           <div className="field">
             <span className="field__label">Настроение недели (1–5)</span>
-            <div className="mood-scale" role="radiogroup" aria-label="Настроение недели">
+            <div className="mood-scale" role="radiogroup" aria-label="Настроение недели" ref={moodRef}>
               {[1, 2, 3, 4, 5].map((value) => (
                 <button
                   key={value}
@@ -169,6 +213,7 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
           </div>
           <Field label="Что порадовало и благодарности">
             <textarea
+              ref={gratitudeRef}
               className="input family-textarea"
               aria-label="Что порадовало"
               rows={2}
@@ -236,7 +281,12 @@ export function RelationshipsPanel({ today, search }: { today: LocalDate; search
       <section className="panel">
         <div className="panel__title">Заметки по неделям</div>
         {list.length === 0 ? (
-          <div className="panel__text">Чек-инов пока нет.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Чек-инов пока нет.</div>
+            <button type="button" className="button button--small" onClick={() => focusCheckin(true)}>
+              Заполнить чек-ин
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {list.map((checkin) => (

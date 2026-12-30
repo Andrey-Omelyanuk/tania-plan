@@ -40,7 +40,7 @@ test('изменение полей задачи сохраняется кноп
   const row = page.getByRole('region', { name: 'Задачи недели' }).locator('.task-row')
   await expect(row).toContainText('Отчёт')
   await expect(row).toContainText('Неделя')
-  await expect(row).toContainText('до 13 ноября')
+  await expect(row).toContainText('Дедлайн: через 4 дня')
   await expect(row).toHaveClass(/importance-important/)
 })
 

@@ -119,7 +119,16 @@ export function HealthPanel({ today, search }: { today: LocalDate; search: strin
       <section className="panel">
         <div className="panel__title">Здоровье и дела</div>
         {events.length === 0 ? (
-          <div className="panel__text">Записей не найдено.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Записей не найдено.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('health-subject')?.focus()}
+            >
+              Создать событие
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {events.map((event) => {
@@ -175,7 +184,16 @@ export function HealthPanel({ today, search }: { today: LocalDate; search: strin
       <section className="panel">
         <div className="panel__title">Прививки и визиты питомцев</div>
         {vaccinations.length === 0 ? (
-          <div className="panel__text">Прививок не найдено.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Прививок не найдено.</div>
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => document.getElementById('health-pet')?.focus()}
+            >
+              Создать прививку
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {vaccinations.map((item) => {
@@ -228,6 +246,7 @@ export function HealthPanel({ today, search }: { today: LocalDate; search: strin
           <div className="row-fields">
             <Field label="Кто">
               <input
+                id="health-subject"
                 className="input"
                 aria-label="Кто — событие здоровья"
                 placeholder="Кот Барсик, мама, я"
@@ -295,6 +314,7 @@ export function HealthPanel({ today, search }: { today: LocalDate; search: strin
           <div className="row-fields">
             <Field label="Питомец">
               <input
+                id="health-pet"
                 className="input"
                 aria-label="Имя питомца"
                 placeholder="Барсик"

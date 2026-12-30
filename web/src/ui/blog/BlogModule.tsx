@@ -9,6 +9,7 @@ import {
   dateOf,
   dateParts,
   localDate,
+  newBlogPost,
   plusMonths,
   type BlogGoalPeriod,
   type BlogPost,
@@ -33,7 +34,13 @@ function wordsLabel(count: number): string {
   return `${count} слов`
 }
 
-export function BlogModule({ onBack }: { onBack?: () => void }) {
+export function BlogModule({
+  onBack,
+  startNew,
+}: {
+  onBack?: () => void
+  startNew?: { status: BlogPostStatus }
+}) {
   const data = usePlannerData()
   const repository = useRepository()
   const now = useNow()
@@ -44,7 +51,9 @@ export function BlogModule({ onBack }: { onBack?: () => void }) {
   const [monthCursor, setMonthCursor] = useState<LocalDate>(localDate(dateParts(today).year, dateParts(today).month, 1))
   const [goalPeriod, setGoalPeriod] = useState<BlogGoalPeriod>('WEEK')
   const [goalInput, setGoalInput] = useState('2')
-  const [draft, setDraft] = useState<BlogPost | null>(null)
+  const [draft, setDraft] = useState<BlogPost | null>(() =>
+    startNew ? newBlogPost(newId(), { status: startNew.status }) : null,
+  )
   const [draftError, setDraftError] = useState<string | null>(null)
 
   const summary = useMemo(
@@ -359,7 +368,22 @@ export function BlogModule({ onBack }: { onBack?: () => void }) {
                     </div>
                   </article>
                 ))}
-                {column.length === 0 && <div className="blog-column__empty">Пусто</div>}
+                {column.length === 0 && (
+                  <div className="blog-column__empty">
+                    <span>Пусто</span>
+                    <button
+                      type="button"
+                      className="text-button"
+                      aria-label={`Добавить пост: ${BLOG_STATUS_LABEL[status]}`}
+                      onClick={() => {
+                        setDraft(newBlogPost(newId(), { status }))
+                        setDraftError(null)
+                      }}
+                    >
+                      + Добавить
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           )
@@ -492,7 +516,19 @@ export function BlogModule({ onBack }: { onBack?: () => void }) {
       <section className="panel" aria-label="Бэклог идей">
         <div className="panel__title">Бэклог идей</div>
         {data.blogPosts.filter((post) => post.status === 'IDEA').length === 0 ? (
-          <div className="panel__text">Идей пока нет — добавьте первую.</div>
+          <div className="empty empty--inline">
+            <div className="empty__text">Идей пока нет — добавьте первую.</div>
+            <button
+              type="button"
+              className="button button--primary button--small"
+              onClick={() => {
+                setDraft(newBlogPost(newId(), { status: 'IDEA' }))
+                setDraftError(null)
+              }}
+            >
+              Добавить идею
+            </button>
+          </div>
         ) : (
           <div className="record-list">
             {data.blogPosts
