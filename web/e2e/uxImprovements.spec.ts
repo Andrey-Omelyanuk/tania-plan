@@ -367,3 +367,24 @@ test('общий бюджет задаётся через категорию «�
   await page.getByRole('radiogroup', { name: 'Период бюджета' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
   await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 700 ₽ · лимит не задан')
 })
+
+test('выполнение задачи с идущим трекингом показывает время и ставит её в расписание', async ({ page }) => {
+  await openApp(page)
+  await quickAdd(page, 'Уборка')
+  const sheet = await openUnscheduledTask(page, 'Уборка')
+  await sheet.getByRole('button', { name: 'Начать трекинг' }).click()
+  await expect(sheet.getByTestId('tracking-elapsed')).toContainText('0м')
+  await page.clock.fastForward(30_000)
+  await sheet.getByRole('button', { name: 'Закрыть' }).click()
+
+  const unscheduled = page.getByRole('region', { name: 'Задачи дня без времени' })
+  await unscheduled.getByRole('button', { name: 'Выполнить: Уборка' }).click()
+
+  await expect(page.getByRole('dialog', { name: 'Сколько времени заняло?' })).toHaveCount(0)
+  await expect(unscheduled).toHaveCount(0)
+  const taskCard = card(page, 'Уборка')
+  await expect(taskCard).toBeVisible()
+  await expect(taskCard).toContainText('08:00–08:01')
+  await expect(taskCard).toContainText('1м')
+  await expect(taskCard).toHaveClass(/is-completed/)
+})

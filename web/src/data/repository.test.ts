@@ -56,6 +56,42 @@ describe('PlannerRepository', () => {
     expect(repo.data.entries).toHaveLength(1)
     expect(repo.data.entries[0]!.minutes).toBe(10)
     expect(repo.data.tasks[0]!.completed).toBe(true)
+    // An already scheduled task keeps its planned slot.
+    expect(repo.data.tasks[0]).toMatchObject({ startMinute: 540, durationMinutes: 60 })
+  })
+
+  test('выполнение задачи с идущим трекингом ставит её в расписание на фактический интервал', () => {
+    let now = at(9, 0)
+    const repo = repository(new MemoryStorage(), () => now)
+    repo.addTask(makeTask({ id: 't', title: 'Уборка', dueDate: date, createdAtMillis: 1 }))
+    repo.startTracking('t')
+
+    now = at(9, 12)
+    const outcome = repo.completeTask('t', null)
+
+    expect(outcome.type).toBe('Completed')
+    expect(repo.data.sessions.some(isActive)).toBe(false)
+    expect(repo.data.entries).toHaveLength(1)
+    expect(repo.data.entries[0]).toMatchObject({ minutes: 12, source: 'TRACKING' })
+    expect(repo.data.tasks[0]).toMatchObject({
+      completed: true,
+      scheduledDate: date,
+      startMinute: minuteOfDay(9, 0),
+      durationMinutes: 12,
+    })
+  })
+
+  test('даже короткий трекинг при выполнении даёт хотя бы одну минуту и слот в расписании', () => {
+    let now = at(9, 0)
+    const repo = repository(new MemoryStorage(), () => now)
+    repo.addTask(makeTask({ id: 't', title: 'Уборка', dueDate: date, createdAtMillis: 1 }))
+    repo.startTracking('t')
+
+    now = at(9, 0) + 20_000
+    repo.completeTask('t', null)
+
+    expect(repo.data.entries[0]!.minutes).toBe(1)
+    expect(repo.data.tasks[0]).toMatchObject({ startMinute: 540, durationMinutes: 1 })
   })
 
   test('каждое изменение сразу сохраняется в хранилище', async () => {

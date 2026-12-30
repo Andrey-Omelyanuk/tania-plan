@@ -1,6 +1,7 @@
 import {
   CompletionEngine,
   FamilyEngine,
+  MINUTES_PER_DAY,
   RecurrenceEngine,
   RolloverEngine,
   TaskBatch,
@@ -12,8 +13,10 @@ import {
   completePetVaccination as finishPetVaccination,
   dateOf,
   isActive,
+  isScheduled,
   moveTask,
   systemTimeZone,
+  toLocalDateTime,
   type BlogGoal,
   type BlogPost,
   type BudgetItem,
@@ -140,9 +143,10 @@ export class PlannerRepository {
     const now = this.clock()
     const running = current.sessions.filter((s) => s.taskId === taskId && isActive(s))
     // Time from a running session counts as tracked time, so completing it does not ask for minutes.
+    // Even a very short tracked session gets at least one minute, so the result stays visible.
     const runningEntries = running.flatMap((session): TimeEntry[] => {
-      const minutes = TrackingEngine.elapsedMinutes(session, now)
-      if (minutes <= 0) return []
+      const elapsedMs = Math.max(now - session.startedAtMillis, 0)
+      const minutes = Math.max(1, Math.ceil(elapsedMs / 60_000))
       return [
         {
           id: this.idFactory(),
@@ -163,9 +167,32 @@ export class PlannerRepository {
       entryId: this.idFactory(),
     })
     if (outcome.type === 'Completed') {
+      const task = current.tasks.find((item) => item.id === taskId)
+      let tasks = outcome.tasks
+      // A tracked task without a time slot is placed on the day grid at the interval when it
+      // actually happened, so after completion it remains visible in the schedule.
+      if (task && !isScheduled(task)) {
+        const sessions = current.sessions
+          .filter((session) => session.taskId === taskId)
+          .sort((a, b) => b.startedAtMillis - a.startedAtMillis)
+        const anchor = running[0] ?? sessions[0]
+        const trackedMinutes = outcome.entries
+          .filter((entry) => entry.taskId === taskId && entry.source === 'TRACKING')
+          .reduce((sum, entry) => sum + entry.minutes, 0)
+        if (anchor && trackedMinutes > 0) {
+          const started = toLocalDateTime(anchor.startedAtMillis, this.timeZone)
+          const startMinute = Math.min(started.hour * 60 + started.minute, MINUTES_PER_DAY - 1)
+          const durationMinutes = Math.min(trackedMinutes, MINUTES_PER_DAY - startMinute)
+          tasks = outcome.tasks.map((item) =>
+            item.id === taskId
+              ? { ...item, scheduledDate: started.date, startMinute, durationMinutes }
+              : item,
+          )
+        }
+      }
       this.persist({
         ...current,
-        tasks: outcome.tasks,
+        tasks,
         entries: outcome.entries,
         sessions: current.sessions.map((s) =>
           s.taskId === taskId && isActive(s)
