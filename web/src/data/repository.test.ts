@@ -263,6 +263,7 @@ describe('PlannerRepository', () => {
       actual: 400,
       date,
       type: 'EXPENSE',
+      budgetPeriod: 'WEEK',
     })
     source.saveHealthEvent({
       id: 'health',

@@ -4411,3 +4411,9 @@ textarea {
   padding: 4px 8px;
   font-size: 12.5px;
 }
+
+.budget-range {
+  color: var(--text-2);
+  font-size: 12.5px;
+  font-weight: 600;
+}

@@ -183,15 +183,35 @@ export const TrainingEngine = {
   /** Card summary: which week is current, filled share and whether the plan is done or missed. */
   progress(workout: TrainingWorkout, today: LocalDate): TrainingProgress {
     const totalWeeks = Math.max(workout.weekCount, 1)
-    let completedWeeks = 0
-    while (completedWeeks < totalWeeks && weekIsFilled(workout, completedWeeks)) completedWeeks += 1
-    const allDone = completedWeeks >= totalWeeks
-    const currentWeek = allDone ? totalWeeks : completedWeeks + 1
-    const cells = weekCells(workout, currentWeek - 1)
-    const weekPercent = cells.total === 0 ? 0 : Math.round((cells.done / cells.total) * 100)
+    const cellsByWeek = Array.from({ length: totalWeeks }, (_, index) => weekCells(workout, index))
+    const completedWeeks = cellsByWeek.filter(
+      (cells) => cells.total > 0 && cells.done === cells.total,
+    ).length
+    const partialIndex = cellsByWeek.findIndex(
+      (cells) => cells.done > 0 && cells.done < cells.total,
+    )
+    let lastFilledIndex = -1
+    cellsByWeek.forEach((cells, index) => {
+      if (cells.total > 0 && cells.done === cells.total) lastFilledIndex = index
+    })
+
+    let currentWeek = 1
+    let weekPercent = 0
     let status: TrainingStatus = 'PLANNED'
-    if (allDone) status = 'DONE'
-    else if (isoDayOfWeek(today) > workout.dayOfWeek && cells.done === 0) status = 'MISSED'
+    if (partialIndex >= 0) {
+      const cells = cellsByWeek[partialIndex]!
+      currentWeek = partialIndex + 1
+      weekPercent = Math.round((cells.done / cells.total) * 100)
+    } else if (lastFilledIndex >= 0) {
+      // The next empty week is created automatically; the card should still celebrate
+      // the week that was actually filled instead of turning it into "missed".
+      currentWeek = lastFilledIndex + 1
+      weekPercent = 100
+      status = 'DONE'
+    } else if (isoDayOfWeek(today) > workout.dayOfWeek) {
+      status = 'MISSED'
+    }
+
     return { completedWeeks, currentWeek, totalWeeks, weekPercent, status }
   },
 

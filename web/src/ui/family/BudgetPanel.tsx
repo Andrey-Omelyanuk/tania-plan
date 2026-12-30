@@ -3,15 +3,20 @@ import {
   BUDGET_CATEGORIES,
   BUDGET_CATEGORY_LABEL,
   BUDGET_ITEM_TYPES,
+  BUDGET_PERIODS,
+  BUDGET_PERIOD_ACCUSATIVE,
+  BUDGET_PERIOD_LABEL,
   FamilyEngine,
+  dateParts,
   type BudgetCategory,
   type BudgetItemType,
+  type BudgetPeriod,
   type LocalDate,
 } from '../../domain'
 import { newId } from '../../data/ids'
 import { usePlannerData, useRepository } from '../PlannerContext'
-import { Field, ProgressBar } from '../components'
-import { deadlineClass, dayMonth, formatMoney, shortDayMonth } from '../format'
+import { Field, ProgressBar, Segmented } from '../components'
+import { deadlineClass, dayMonth, formatMoney, monthName, shortDayMonth } from '../format'
 
 const TYPE_LABEL: Record<BudgetItemType, string> = {
   EXPENSE: 'Расход',
@@ -21,7 +26,11 @@ const TYPE_LABEL: Record<BudgetItemType, string> = {
 export function BudgetPanel({ today, search }: { today: LocalDate; search: string }) {
   const data = usePlannerData()
   const repository = useRepository()
-  const summary = useMemo(() => FamilyEngine.budgetSummary(data.budgetItems, today), [data.budgetItems, today])
+  const [period, setPeriod] = useState<BudgetPeriod>('MONTH')
+  const summary = useMemo(
+    () => FamilyEngine.budgetSummary(data.budgetItems, today, period),
+    [data.budgetItems, today, period],
+  )
   const [type, setType] = useState<BudgetItemType>('EXPENSE')
   const [category, setCategory] = useState<BudgetCategory>('GROCERIES')
   const [title, setTitle] = useState('')
@@ -60,22 +69,24 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
       (item) =>
         item.type === 'EXPENSE' &&
         item.category === target &&
-        item.date >= summary.monthStart &&
-        item.date <= summary.monthEnd,
+        item.date >= summary.rangeStart &&
+        item.date <= summary.rangeEnd &&
+        (item.budgetPeriod ?? 'MONTH') === period,
     )
     if (current.length > 0) {
       const [first, ...rest] = current
-      repository.saveBudgetItem({ ...first!, planned: limit })
+      repository.saveBudgetItem({ ...first!, planned: limit, budgetPeriod: period })
       for (const item of rest) repository.saveBudgetItem({ ...item, planned: 0 })
     } else if (limit > 0) {
       repository.saveBudgetItem({
         id: newId(),
         category: target,
-        title: `Лимит: ${BUDGET_CATEGORY_LABEL[target]}`,
+        title: `Лимит ${BUDGET_PERIOD_ACCUSATIVE[period]}: ${BUDGET_CATEGORY_LABEL[target]}`,
         planned: limit,
         actual: 0,
         date: today,
         type: 'EXPENSE',
+        budgetPeriod: period,
       })
     }
   }
@@ -133,6 +144,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
       actual: factValue,
       date,
       type,
+      ...(type === 'EXPENSE' ? { budgetPeriod: period } : {}),
     })
     setTitle('')
     setPlanned('')
@@ -149,7 +161,24 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
   return (
     <div className="family-panel budget-panel">
       <section className="panel">
-        <div className="panel__title">Бюджет месяца</div>
+        <div className="panel__title">Бюджет {BUDGET_PERIOD_ACCUSATIVE[period]}</div>
+        <Segmented
+          label="Период бюджета"
+          options={BUDGET_PERIODS.map((value) => [value, BUDGET_PERIOD_LABEL[value]] as const)}
+          value={period}
+          onChange={(next) => {
+            setPeriod(next)
+            setEditingLimit(null)
+            setShowSetup(false)
+          }}
+        />
+        <div className="budget-range">
+          {period === 'MONTH'
+            ? `${monthName(summary.rangeStart)} ${dateParts(summary.rangeStart).year}`
+            : period === 'DAY'
+              ? dayMonth(summary.rangeStart)
+              : `${shortDayMonth(summary.rangeStart)} – ${shortDayMonth(summary.rangeEnd)}`}
+        </div>
         <div className="budget-actions">
           <button type="button" className="button button--primary button--small" onClick={() => focusForm('EXPENSE')}>
             + Расход
@@ -189,6 +218,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
 
         {showSetup && (
           <div className="budget-setup">
+            <div className="panel__text">Лимит {BUDGET_PERIOD_ACCUSATIVE[period]}</div>
             <div className="row-fields">
               <Field label="Категория бюджета">
                 <select

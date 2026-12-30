@@ -39,6 +39,19 @@ export const BUDGET_CATEGORY_LABEL: Record<BudgetCategory, string> = {
 export type BudgetItemType = 'EXPENSE' | 'PAYMENT'
 export const BUDGET_ITEM_TYPES: readonly BudgetItemType[] = ['EXPENSE', 'PAYMENT']
 
+export type BudgetPeriod = 'DAY' | 'WEEK' | 'MONTH'
+export const BUDGET_PERIODS: readonly BudgetPeriod[] = ['DAY', 'WEEK', 'MONTH']
+export const BUDGET_PERIOD_LABEL: Record<BudgetPeriod, string> = {
+  DAY: 'День',
+  WEEK: 'Неделя',
+  MONTH: 'Месяц',
+}
+export const BUDGET_PERIOD_ACCUSATIVE: Record<BudgetPeriod, string> = {
+  DAY: 'на день',
+  WEEK: 'на неделю',
+  MONTH: 'на месяц',
+}
+
 export interface BudgetItem {
   readonly id: string
   readonly category: BudgetCategory
@@ -47,6 +60,8 @@ export interface BudgetItem {
   readonly actual: number
   readonly date: LocalDate
   readonly type: BudgetItemType
+  /** For planned limits: which period the plan belongs to; missing means monthly. */
+  readonly budgetPeriod?: BudgetPeriod
 }
 
 export type HealthEventType = 'VACCINATION' | 'CHECKUP' | 'MEDICATION' | 'DOCTOR' | 'DOCUMENT' | 'OTHER'
@@ -209,8 +224,9 @@ export interface CategoryBudgetRow {
 }
 
 export interface BudgetSummary {
-  readonly monthStart: LocalDate
-  readonly monthEnd: LocalDate
+  readonly period: BudgetPeriod
+  readonly rangeStart: LocalDate
+  readonly rangeEnd: LocalDate
   readonly planned: number
   readonly actual: number
   readonly rows: CategoryBudgetRow[]
@@ -223,24 +239,35 @@ function isPaymentPaid(item: BudgetItem): boolean {
 }
 
 export const FamilyEngine = {
-  budgetSummary(items: readonly BudgetItem[], today: LocalDate): BudgetSummary {
-    const monthRange = Periods.range('MONTH', today)
-    const expenses = items.filter((item) => item.type === 'EXPENSE' && inRange(monthRange, item.date))
+  budgetSummary(
+    items: readonly BudgetItem[],
+    today: LocalDate,
+    period: BudgetPeriod = 'MONTH',
+  ): BudgetSummary {
+    const range = Periods.range(period, today)
+    const expenses = items.filter((item) => item.type === 'EXPENSE' && inRange(range, item.date))
+    // Actual spending belongs to its date in any period; a plan (limit) belongs only to
+    // the period it was set for. Legacy records without a period are monthly plans.
+    const plannedExpenses = expenses.filter(
+      (item) => (item.budgetPeriod ?? 'MONTH') === period,
+    )
     const rows = BUDGET_CATEGORIES.map((category) => {
-      const ofCategory = expenses.filter((item) => item.category === category)
+      const actualOfCategory = expenses.filter((item) => item.category === category)
+      const plannedOfCategory = plannedExpenses.filter((item) => item.category === category)
       return {
         category,
-        planned: ofCategory.reduce((sum, item) => sum + item.planned, 0),
-        actual: ofCategory.reduce((sum, item) => sum + item.actual, 0),
+        planned: plannedOfCategory.reduce((sum, item) => sum + item.planned, 0),
+        actual: actualOfCategory.reduce((sum, item) => sum + item.actual, 0),
       }
     })
     const payments = items
       .filter((item) => item.type === 'PAYMENT' && !isPaymentPaid(item))
       .sort((a, b) => a.date.localeCompare(b.date))
     return {
-      monthStart: monthRange.start,
-      monthEnd: monthRange.endInclusive,
-      planned: expenses.reduce((sum, item) => sum + item.planned, 0),
+      period,
+      rangeStart: range.start,
+      rangeEnd: range.endInclusive,
+      planned: plannedExpenses.reduce((sum, item) => sum + item.planned, 0),
       actual: expenses.reduce((sum, item) => sum + item.actual, 0),
       rows,
       payments,

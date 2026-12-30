@@ -55,6 +55,24 @@ describe('FamilyEngine', () => {
     expect(summary.nearestPayment?.id).toBe('early')
   })
 
+  test('бюджет можно считать и задавать на день, неделю или месяц', () => {
+    const items: BudgetItem[] = [
+      { id: 'day-limit', category: 'GROCERIES', title: 'Лимит на день', planned: 1000, actual: 0, date: today, type: 'EXPENSE', budgetPeriod: 'DAY' },
+      { id: 'week-limit', category: 'GROCERIES', title: 'Лимит на неделю', planned: 5000, actual: 0, date: today, type: 'EXPENSE', budgetPeriod: 'WEEK' },
+      { id: 'month-limit', category: 'GROCERIES', title: 'Лимит на месяц', planned: 20000, actual: 0, date: today, type: 'EXPENSE', budgetPeriod: 'MONTH' },
+      { id: 'fact', category: 'GROCERIES', title: 'Покупка', planned: 0, actual: 700, date: today, type: 'EXPENSE', budgetPeriod: 'DAY' },
+    ]
+
+    const day = FamilyEngine.budgetSummary(items, today, 'DAY')
+    const week = FamilyEngine.budgetSummary(items, today, 'WEEK')
+    const month = FamilyEngine.budgetSummary(items, today, 'MONTH')
+
+    expect(day).toMatchObject({ planned: 1000, actual: 700 })
+    expect(week).toMatchObject({ planned: 5000, actual: 700 })
+    expect(month).toMatchObject({ planned: 20000, actual: 700 })
+    expect(day.rows.find((row) => row.category === 'GROCERIES')).toMatchObject({ planned: 1000, actual: 700 })
+  })
+
   test('просроченное событие здоровья получает статус просрочено', () => {
     const overdue = event({ id: 'h1', dueDate: localDate(2026, 11, 8) })
     const future = event({ id: 'h2', dueDate: localDate(2026, 11, 10) })

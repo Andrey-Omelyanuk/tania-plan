@@ -226,3 +226,53 @@ test('карточка блога после создания поста пок�
   await page.getByRole('button', { name: 'Назад' }).click()
   await expect(blog.locator('.dash-metric').filter({ hasText: 'Опубликовано / цель' })).toContainText('0/4')
 })
+
+test('заполненная тренировка показывает «Выполнено», даже если день тренировки уже прошёл', async ({ page }) => {
+  await openApp(page, new Date('2026-11-11T08:00:00+03:00'))
+  await openMode(page, 'Тренинг')
+  await page.getByRole('button', { name: 'Создать тренировку' }).click()
+  await page.locator('.training-card').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Название тренировки').fill('Бег')
+  for (let set = 1; set <= 3; set += 1) {
+    await dialog.getByLabel(`Вес, упражнение 1, подход ${set}`, { exact: true }).fill('20')
+    await dialog.getByLabel(`Повторы, упражнение 1, подход ${set}`, { exact: true }).fill('8')
+  }
+  await dialog.getByRole('button', { name: 'Закрыть', exact: true }).click()
+
+  const card = page.locator('.training-card').filter({ hasText: 'Бег' })
+  await expect(card).toContainText('Выполнено')
+  await expect(card).not.toContainText('Пропущено')
+  await expect(card).toContainText('100%')
+})
+
+test('бюджет задаётся отдельно на день, неделю и месяц', async ({ page }) => {
+  await openApp(page)
+  await openFamily(page, 'Бюджет')
+
+  const period = page.getByRole('radiogroup', { name: 'Период бюджета' })
+  await period.getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 0 ₽ · лимит не задан')
+  await page.getByRole('button', { name: 'Задать бюджет' }).click()
+  await page.getByLabel('Категория бюджета').selectOption('GROCERIES')
+  await page.getByLabel('Лимит бюджета').fill('5000')
+  await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('из 5 000 ₽')
+
+  await period.getByRole('radio', { name: 'Месяц', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 0 ₽ · лимит не задан')
+  await period.getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('из 5 000 ₽')
+
+  await page.getByLabel('Название записи бюджета').fill('Продукты')
+  await page.getByLabel('Факт, рублей').fill('700')
+  await page.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 5 000 ₽')
+
+  await period.getByRole('radio', { name: 'День', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 700 ₽ · лимит не задан')
+  await page.getByRole('button', { name: 'Задать бюджет' }).click()
+  await page.getByLabel('Лимит бюджета').fill('1000')
+  await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 1 000 ₽')
+})

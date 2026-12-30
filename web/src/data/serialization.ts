@@ -6,6 +6,7 @@ import {
   BLOG_POST_STATUSES,
   BUDGET_CATEGORIES,
   BUDGET_ITEM_TYPES,
+  BUDGET_PERIODS,
   DAY_MOODS,
   DAY_VIEWS,
   DEFAULT_SETTINGS,
@@ -25,6 +26,7 @@ import {
   type BudgetCategory,
   type BudgetItem,
   type BudgetItemType,
+  type BudgetPeriod,
   type Chore,
   type DayMood,
   type DayMoodEntry,
@@ -289,6 +291,9 @@ function readBudgetItem(value: unknown): BudgetItem | null {
   if (!isObject(value) || typeof value.id !== 'string') return null
   const date = parseLocalDate(str(value.date))
   if (date === null) return null
+  const hasPeriod =
+    typeof value.budgetPeriod === 'string' &&
+    (BUDGET_PERIODS as readonly string[]).includes(value.budgetPeriod)
   return {
     id: value.id,
     category: oneOf<BudgetCategory>(value.category, BUDGET_CATEGORIES, 'OTHER'),
@@ -297,6 +302,7 @@ function readBudgetItem(value: unknown): BudgetItem | null {
     actual: nonNegativeInt(value.actual) ?? 0,
     date,
     type: oneOf<BudgetItemType>(value.type, BUDGET_ITEM_TYPES, 'EXPENSE'),
+    ...(hasPeriod ? { budgetPeriod: value.budgetPeriod as BudgetPeriod } : {}),
   }
 }
 

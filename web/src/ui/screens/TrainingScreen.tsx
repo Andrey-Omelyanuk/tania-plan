@@ -102,7 +102,7 @@ export function TrainingScreen({
               const isNearest = !hasToday && workout.dayOfWeek === nearestDay
               const statusLabel =
                 progress.status === 'DONE'
-                  ? 'Сделано'
+                  ? 'Выполнено'
                   : progress.status === 'MISSED'
                     ? 'Пропущено'
                     : 'Запланировано'

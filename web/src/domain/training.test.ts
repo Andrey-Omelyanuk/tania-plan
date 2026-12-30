@@ -68,14 +68,51 @@ describe('TrainingEngine', () => {
     const progress = TrainingEngine.progress({ ...filled, weekCount: 2 }, '2026-11-09')
     expect(progress).toMatchObject({
       completedWeeks: 1,
-      currentWeek: 2,
+      currentWeek: 1,
       totalWeeks: 2,
-      weekPercent: 0,
-      status: 'PLANNED',
+      weekPercent: 100,
+      status: 'DONE',
     })
 
     const empty = workoutWith([{ ...newTrainingExercise('e1', 1), weights: [['']], reps: [['']] }])
     expect(TrainingEngine.progress(empty, '2026-11-11').status).toBe('MISSED')
+  })
+
+  test('заполненная неделя показывает выполнено, даже если день тренировки уже прошёл', () => {
+    const tuesdayFilled = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ]),
+      dayOfWeek: 2,
+      weekCount: 2,
+    }
+    // Today is Wednesday, the workout day was Tuesday, but the week has data.
+    expect(TrainingEngine.progress(tuesdayFilled, '2026-11-11')).toMatchObject({
+      currentWeek: 1,
+      weekPercent: 100,
+      status: 'DONE',
+    })
+  })
+
+  test('частично заполненная тренировка не считается пропущенной', () => {
+    const partial = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['']],
+        },
+      ]),
+      dayOfWeek: 2,
+    }
+    expect(TrainingEngine.progress(partial, '2026-11-11')).toMatchObject({
+      weekPercent: 50,
+      status: 'PLANNED',
+    })
   })
 
   test('ОФП отмечается галочкой или крестиком', () => {
