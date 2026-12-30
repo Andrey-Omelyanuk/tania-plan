@@ -2,6 +2,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react'
 import {
   BUDGET_CATEGORIES,
   BUDGET_CATEGORY_LABEL,
+  BUDGET_EXPENSE_CATEGORIES,
   BUDGET_ITEM_TYPES,
   BUDGET_PERIODS,
   BUDGET_PERIOD_ACCUSATIVE,
@@ -40,7 +41,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
   const [editingLimit, setEditingLimit] = useState<BudgetCategory | null>(null)
   const [limitDraft, setLimitDraft] = useState('')
   const [showSetup, setShowSetup] = useState(false)
-  const [setupCategory, setSetupCategory] = useState<BudgetCategory>('GROCERIES')
+  const [setupCategory, setSetupCategory] = useState<BudgetCategory>('GENERAL')
   const [setupLimit, setSetupLimit] = useState('')
   const titleRef = useRef<HTMLInputElement>(null)
   const formRef = useRef<HTMLElement>(null)
@@ -81,7 +82,10 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
       repository.saveBudgetItem({
         id: newId(),
         category: target,
-        title: `Лимит ${BUDGET_PERIOD_ACCUSATIVE[period]}: ${BUDGET_CATEGORY_LABEL[target]}`,
+        title:
+          target === 'GENERAL'
+            ? `Общий бюджет ${BUDGET_PERIOD_ACCUSATIVE[period]}`
+            : `Лимит ${BUDGET_PERIOD_ACCUSATIVE[period]}: ${BUDGET_CATEGORY_LABEL[target]}`,
         planned: limit,
         actual: 0,
         date: today,
@@ -201,19 +205,19 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
               )}
             </>
           ) : (
-            <div className="budget-total__empty">
-              <div className="budget-total__numbers">
-                Потрачено {formatMoney(summary.actual)} · лимит не задан
-              </div>
-              <button
-                type="button"
-                className="button button--small"
-                onClick={() => setShowSetup((open) => !open)}
-              >
-                Задать бюджет
-              </button>
+            <div className="budget-total__numbers">
+              Потрачено {formatMoney(summary.actual)} · лимит не задан
             </div>
           )}
+          <div className="budget-total__actions">
+            <button
+              type="button"
+              className="button button--small"
+              onClick={() => setShowSetup((open) => !open)}
+            >
+              Задать бюджет
+            </button>
+          </div>
         </div>
 
         {showSetup && (
@@ -371,7 +375,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
                 value={category}
                 onChange={(e) => setCategory(e.target.value as BudgetCategory)}
               >
-                {BUDGET_CATEGORIES.map((value) => (
+                {BUDGET_EXPENSE_CATEGORIES.map((value) => (
                   <option key={value} value={value}>
                     {BUDGET_CATEGORY_LABEL[value]}
                   </option>

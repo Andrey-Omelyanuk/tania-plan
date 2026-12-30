@@ -73,6 +73,20 @@ describe('FamilyEngine', () => {
     expect(day.rows.find((row) => row.category === 'GROCERIES')).toMatchObject({ planned: 1000, actual: 700 })
   })
 
+  test('общий бюджет задаётся на период отдельно от лимитов категорий', () => {
+    const items: BudgetItem[] = [
+      { id: 'general', category: 'GENERAL', title: 'Общий бюджет', planned: 50000, actual: 0, date: today, type: 'EXPENSE', budgetPeriod: 'MONTH' },
+      { id: 'food-limit', category: 'GROCERIES', title: 'Продукты', planned: 15000, actual: 0, date: today, type: 'EXPENSE', budgetPeriod: 'MONTH' },
+      { id: 'food-fact', category: 'GROCERIES', title: 'Покупка', planned: 0, actual: 9000, date: today, type: 'EXPENSE', budgetPeriod: 'MONTH' },
+    ]
+    const month = FamilyEngine.budgetSummary(items, today, 'MONTH')
+    const day = FamilyEngine.budgetSummary(items, today, 'DAY')
+
+    expect(month).toMatchObject({ planned: 50000, generalPlanned: 50000, actual: 9000 })
+    expect(month.rows.find((row) => row.category === 'GROCERIES')).toMatchObject({ planned: 15000, actual: 9000 })
+    expect(day).toMatchObject({ planned: 0, generalPlanned: 0 })
+  })
+
   test('просроченное событие здоровья получает статус просрочено', () => {
     const overdue = event({ id: 'h1', dueDate: localDate(2026, 11, 8) })
     const future = event({ id: 'h2', dueDate: localDate(2026, 11, 10) })

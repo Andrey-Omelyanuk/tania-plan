@@ -7,6 +7,7 @@ import {
 import { Periods, inRange } from './periods'
 
 export type BudgetCategory =
+  | 'GENERAL'
   | 'GROCERIES'
   | 'HOUSING'
   | 'TRANSPORT'
@@ -15,7 +16,7 @@ export type BudgetCategory =
   | 'CATS'
   | 'SAVINGS'
   | 'OTHER'
-export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
+export const BUDGET_EXPENSE_CATEGORIES: readonly BudgetCategory[] = [
   'GROCERIES',
   'HOUSING',
   'TRANSPORT',
@@ -25,7 +26,12 @@ export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
   'SAVINGS',
   'OTHER',
 ]
+export const BUDGET_CATEGORIES: readonly BudgetCategory[] = [
+  'GENERAL',
+  ...BUDGET_EXPENSE_CATEGORIES,
+]
 export const BUDGET_CATEGORY_LABEL: Record<BudgetCategory, string> = {
+  GENERAL: 'Общий',
   GROCERIES: 'Продукты',
   HOUSING: 'Жильё и коммуналка',
   TRANSPORT: 'Транспорт',
@@ -227,7 +233,9 @@ export interface BudgetSummary {
   readonly period: BudgetPeriod
   readonly rangeStart: LocalDate
   readonly rangeEnd: LocalDate
+  /** Overall limit: general budget if set, otherwise the sum of category limits. */
   readonly planned: number
+  readonly generalPlanned: number
   readonly actual: number
   readonly rows: CategoryBudgetRow[]
   readonly payments: BudgetItem[]
@@ -251,7 +259,10 @@ export const FamilyEngine = {
     const plannedExpenses = expenses.filter(
       (item) => (item.budgetPeriod ?? 'MONTH') === period,
     )
-    const rows = BUDGET_CATEGORIES.map((category) => {
+    const generalPlanned = plannedExpenses
+      .filter((item) => item.category === 'GENERAL')
+      .reduce((sum, item) => sum + item.planned, 0)
+    const rows = BUDGET_EXPENSE_CATEGORIES.map((category) => {
       const actualOfCategory = expenses.filter((item) => item.category === category)
       const plannedOfCategory = plannedExpenses.filter((item) => item.category === category)
       return {
@@ -260,6 +271,7 @@ export const FamilyEngine = {
         actual: actualOfCategory.reduce((sum, item) => sum + item.actual, 0),
       }
     })
+    const categoryPlanned = rows.reduce((sum, row) => sum + row.planned, 0)
     const payments = items
       .filter((item) => item.type === 'PAYMENT' && !isPaymentPaid(item))
       .sort((a, b) => a.date.localeCompare(b.date))
@@ -267,7 +279,8 @@ export const FamilyEngine = {
       period,
       rangeStart: range.start,
       rangeEnd: range.endInclusive,
-      planned: plannedExpenses.reduce((sum, item) => sum + item.planned, 0),
+      planned: generalPlanned > 0 ? generalPlanned : categoryPlanned,
+      generalPlanned,
       actual: expenses.reduce((sum, item) => sum + item.actual, 0),
       rows,
       payments,

@@ -345,3 +345,25 @@ test('подзадачи остаются привязанными к основ
   await clockRow.click()
   await expect(page.getByRole('dialog', { name: 'Утро' }).locator('.subtasks')).toContainText('Душ')
 })
+
+test('общий бюджет задаётся через категорию «Общий» на месяц', async ({ page }) => {
+  await openApp(page)
+  await openFamily(page, 'Бюджет')
+
+  await page.getByRole('button', { name: 'Задать бюджет' }).click()
+  const setupCategory = page.getByLabel('Категория бюджета')
+  await expect(setupCategory).toHaveValue('GENERAL')
+  await expect(setupCategory.locator('option').first()).toHaveText('Общий')
+  await page.getByLabel('Лимит бюджета').fill('5000')
+  await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 0 ₽ из 5 000 ₽')
+
+  await page.getByLabel('Название записи бюджета').fill('Продукты')
+  await page.getByLabel('Факт, рублей').fill('700')
+  await page.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 5 000 ₽')
+  await expect(page.locator('.budget-category').filter({ hasText: 'Продукты' })).toContainText('без лимита')
+
+  await page.getByRole('radiogroup', { name: 'Период бюджета' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 700 ₽ · лимит не задан')
+})

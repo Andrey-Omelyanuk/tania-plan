@@ -4450,3 +4450,10 @@ textarea {
 .clock-row__subtask.is-done {
   text-decoration: line-through;
 }
+
+.budget-total__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
