@@ -365,7 +365,7 @@ export function App() {
             }}
           >
             <span className="tabbar__icon">
-              <Icon size={22} />
+              <Icon size={20} />
             </span>
             <span className="tabbar__label">{label}</span>
           </button>

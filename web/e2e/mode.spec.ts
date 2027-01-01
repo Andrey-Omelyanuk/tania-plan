@@ -127,3 +127,14 @@ test('на вкладке «День» полоса периодов свёрн�
   await expect(panel).toHaveCount(0)
   await expect(page.getByTestId('timeline')).toBeVisible()
 })
+
+test('нижняя панель компактная и без розовой подсветки активной вкладки', async ({ page }) => {
+  await openApp(page)
+  const nav = page.getByRole('navigation', { name: 'Разделы' })
+  const box = (await nav.boundingBox())!
+  expect(box.height).toBeLessThanOrEqual(52)
+
+  const activeIcon = nav.getByRole('button', { name: 'День', exact: true }).locator('.tabbar__icon')
+  const background = await activeIcon.evaluate((element) => getComputedStyle(element).backgroundColor)
+  expect(background).toMatch(/rgba\(0, 0, 0, 0\)|transparent/)
+})

@@ -5138,3 +5138,40 @@ textarea {
 .progress-back {
   padding-left: 0;
 }
+
+
+/* Compact bottom tabs without the pink active pill. */
+
+:root {
+  --tabbar-height: 50px;
+}
+
+.tabbar {
+  background: var(--surface);
+  backdrop-filter: none;
+}
+
+.tabbar__item {
+  max-width: 144px;
+  gap: 1px;
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.tabbar__icon {
+  width: 40px;
+  height: 22px;
+  border-radius: 0;
+  background: transparent;
+  transition: none;
+}
+
+.tabbar__item.is-active {
+  color: var(--text);
+  font-weight: 750;
+}
+
+.tabbar__item.is-active .tabbar__icon {
+  background: transparent;
+  color: var(--text);
+}
