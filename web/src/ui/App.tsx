@@ -113,6 +113,12 @@ export function App() {
     notify('Отмечено как не выполнена')
   }
 
+  const reopenTask = (taskId: string) => {
+    repository.reopenTask(taskId)
+    setDetailTaskId((id) => (id === taskId ? null : id))
+    notify('Выполнение отменено')
+  }
+
   const removeTask = (taskId: string) => {
     repository.deleteTask(taskId)
     setDetailTaskId((id) => (id === taskId ? null : id))
@@ -237,6 +243,7 @@ export function App() {
             onTaskClick={setDetailTaskId}
             onCompleteTask={(id) => completeTasks([id])}
             onMarkNotDone={markNotDone}
+            onReopenTask={reopenTask}
             onDeleteTask={setTaskToDelete}
             onCompleteTasks={completeTasks}
             onMoveTasks={moveTasks}
@@ -266,6 +273,7 @@ export function App() {
                 onTaskClick={setDetailTaskId}
                 onCompleteTask={(id) => completeTasks([id])}
                 onMarkNotDone={markNotDone}
+                onReopenTask={reopenTask}
                 onDeleteTask={setTaskToDelete}
                 onCompleteTasks={completeTasks}
                 onMoveTasks={moveTasks}
@@ -419,6 +427,7 @@ export function App() {
             markNotDone(detailTask.id)
             setDetailTaskId(null)
           }}
+          onReopen={() => reopenTask(detailTask.id)}
           onAddSubtask={(title) => {
             repository.addTask(
               makeTask({

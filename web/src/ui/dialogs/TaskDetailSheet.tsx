@@ -20,7 +20,7 @@ import {
 import type { PlannerData } from '../../data/plannerData'
 import { Field, ProgressBar, QuickAdd, Segmented, Sheet, TaskMarks } from '../components'
 import { HORIZON_LABEL, IMPORTANCE_LABEL, formatMinutes, fullDate, parseTime } from '../format'
-import { Check, ChevronRight, Copy, Edit, Play, Stop, Subtask, Trash } from '../icons'
+import { Check, ChevronRight, Copy, Edit, Play, Stop, Subtask, Trash, Undo } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { ConfirmDialog } from './ConfirmDialog'
 
@@ -37,6 +37,7 @@ export function TaskDetailSheet({
   onStopTracking,
   onComplete,
   onMarkNotDone,
+  onReopen,
   onAddSubtask,
   onToggleSubtask,
   onSave,
@@ -53,6 +54,7 @@ export function TaskDetailSheet({
   onStopTracking: (sessionId: string) => void
   onComplete: () => void
   onMarkNotDone: () => void
+  onReopen: () => void
   onAddSubtask: (title: string) => void
   onToggleSubtask: (taskId: string, completed: boolean) => void
   onSave: (task: Task) => void
@@ -123,6 +125,12 @@ export function TaskDetailSheet({
         <div className="detail__badges">
           <TaskMarks task={task} />
         </div>
+      )}
+
+      {task.completed && (
+        <button type="button" className="button button--wide detail__reopen" onClick={onReopen}>
+          <Undo size={18} /> Вернуть в работу
+        </button>
       )}
 
       {editing ? (

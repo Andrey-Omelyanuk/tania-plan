@@ -9,7 +9,7 @@ import {
   formatRemaining,
   taskAccentColor,
 } from './format'
-import { Check, ChevronLeft, ChevronRight, Close, Plus, Trash } from './icons'
+import { Check, ChevronLeft, ChevronRight, Close, Plus, Trash, Undo } from './icons'
 
 export function DateNav({
   label,
@@ -153,6 +153,7 @@ export function TaskMarks({ task }: { task: Task }) {
 export interface TaskRowActions {
   onComplete?: () => void
   onMarkNotDone?: () => void
+  onReopen?: () => void
   onDelete?: () => void
 }
 
@@ -180,7 +181,9 @@ export function TaskRow({
   const open = !task.completed && !task.notDone
   const title = task.title || 'Без названия'
   const hasActions = Boolean(
-    !selectionMode && actions && (actions.onDelete || (open && (actions.onComplete || actions.onMarkNotDone))),
+    !selectionMode &&
+      actions &&
+      (actions.onDelete || (open && (actions.onComplete || actions.onMarkNotDone)) || (task.completed && actions.onReopen)),
   )
   const pressTimer = useRef<number | undefined>(undefined)
   const pressStart = useRef<{ x: number; y: number } | null>(null)
@@ -248,61 +251,82 @@ export function TaskRow({
             {title}
           </div>
           <div className="task-row__meta">
-            <span className="task-chip">{HORIZON_LABEL[task.horizon]}</span>
-            <span className={`task-chip task-chip--${task.importance.toLowerCase()}`}>
-              {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
-            </span>
-            {task.dueDate && (
-              <span
-                className="task-row__deadline"
-                title={formatRemaining(task.dueDate, today)}
-              >
-                {formatDeadline(task.dueDate, today, task.completed)}
+            <div className="task-row__chips">
+              <span className="task-chip">{HORIZON_LABEL[task.horizon]}</span>
+              <span className={`task-chip task-chip--${task.importance.toLowerCase()}`}>
+                {IMPORTANCE_LABEL[task.importance]} {formatCoefficient(task.importance)}
               </span>
+            </div>
+            {(task.dueDate || task.rolledOver || task.notDone || task.completed) && (
+              <div className="task-row__side">
+                {task.dueDate && (
+                  <span
+                    className="task-row__deadline"
+                    title={formatRemaining(task.dueDate, today)}
+                  >
+                    {formatDeadline(task.dueDate, today, task.completed)}
+                  </span>
+                )}
+                <TaskMarks task={task} />
+              </div>
             )}
-            <TaskMarks task={task} />
           </div>
-          <ProgressBar percent={progress} />
         </div>
-        <div className="task-row__percent">{progress}%</div>
       </button>
-      {hasActions && actions && (
-        <div className="task-row__actions">
-          {open && actions.onComplete && (
-            <button
-              type="button"
-              className="task-row__action task-row__action--complete"
-              aria-label={`Выполнить: ${title}`}
-              title="Выполнено"
-              onClick={actions.onComplete}
-            >
-              <Check size={17} />
-            </button>
-          )}
-          {open && actions.onMarkNotDone && (
-            <button
-              type="button"
-              className="task-row__action"
-              aria-label={`Не выполнена: ${title}`}
-              title="Не выполнена"
-              onClick={actions.onMarkNotDone}
-            >
-              <Close size={17} />
-            </button>
-          )}
-          {actions.onDelete && (
-            <button
-              type="button"
-              className="task-row__action task-row__action--delete"
-              aria-label={`Удалить: ${title}`}
-              title="Удалить"
-              onClick={actions.onDelete}
-            >
-              <Trash size={17} />
-            </button>
-          )}
+      <div className="task-row__bottom">
+        <div className="task-row__progress">
+          <ProgressBar percent={progress} />
+          <span className="task-row__percent">{progress}%</span>
         </div>
-      )}
+        {hasActions && actions && (
+          <div className="task-row__actions">
+            {open && actions.onComplete && (
+              <button
+                type="button"
+                className="task-row__action task-row__action--complete"
+                aria-label={`Выполнить: ${title}`}
+                title="Выполнено"
+                onClick={actions.onComplete}
+              >
+                <Check size={17} />
+              </button>
+            )}
+            {open && actions.onMarkNotDone && (
+              <button
+                type="button"
+                className="task-row__action"
+                aria-label={`Не выполнена: ${title}`}
+                title="Не выполнена"
+                onClick={actions.onMarkNotDone}
+              >
+                <Close size={17} />
+              </button>
+            )}
+            {task.completed && actions.onReopen && (
+              <button
+                type="button"
+                className="task-row__action task-row__action--reopen"
+                aria-label={`Вернуть в работу: ${title}`}
+                title="Вернуть в работу"
+                onClick={actions.onReopen}
+              >
+                <Undo size={17} />
+              </button>
+            )}
+            {actions.onDelete && (
+              <button
+                type="button"
+                className="task-row__action task-row__action--delete"
+                aria-label={`Удалить: ${title}`}
+                title="Удалить"
+                onClick={actions.onDelete}
+              >
+                <Trash size={17} />
+              </button>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   )
 }

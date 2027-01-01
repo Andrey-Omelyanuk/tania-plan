@@ -42,6 +42,7 @@ export function DayScreen({
   onTaskClick,
   onCompleteTask,
   onMarkNotDone,
+  onReopenTask,
   onDeleteTask,
   onCompleteTasks,
   onMoveTasks,
@@ -64,6 +65,7 @@ export function DayScreen({
   onTaskClick: (taskId: string) => void
   onCompleteTask: (taskId: string) => void
   onMarkNotDone: (taskId: string) => void
+  onReopenTask: (taskId: string) => void
   onDeleteTask: (taskId: string) => void
   onCompleteTasks: (taskIds: string[]) => void
   onMoveTasks: (taskIds: string[], date: LocalDate) => void
@@ -256,6 +258,7 @@ export function DayScreen({
               actions={{
                 onComplete: () => onCompleteTask(task.id),
                 onMarkNotDone: () => onMarkNotDone(task.id),
+                onReopen: task.completed ? () => onReopenTask(task.id) : undefined,
                 onDelete: () => onDeleteTask(task.id),
               }}
               selectionMode={selection.active}

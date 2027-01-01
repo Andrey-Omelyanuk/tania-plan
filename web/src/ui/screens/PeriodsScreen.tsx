@@ -56,6 +56,7 @@ export function PeriodsScreen({
   onTaskClick,
   onCompleteTask,
   onMarkNotDone,
+  onReopenTask,
   onDeleteTask,
   onCompleteTasks,
   onMoveTasks,
@@ -72,6 +73,7 @@ export function PeriodsScreen({
   onTaskClick: (taskId: string) => void
   onCompleteTask: (taskId: string) => void
   onMarkNotDone: (taskId: string) => void
+  onReopenTask: (taskId: string) => void
   onDeleteTask: (taskId: string) => void
   onCompleteTasks: (taskIds: string[]) => void
   onMoveTasks: (taskIds: string[], date: LocalDate) => void
@@ -308,6 +310,7 @@ export function PeriodsScreen({
                 actions={{
                   onComplete: () => onCompleteTask(task.id),
                   onMarkNotDone: () => onMarkNotDone(task.id),
+                  onReopen: task.completed ? () => onReopenTask(task.id) : undefined,
                   onDelete: () => onDeleteTask(task.id),
                 }}
                 selectionMode={taskSelection.active}

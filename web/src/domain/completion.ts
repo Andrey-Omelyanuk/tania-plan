@@ -43,9 +43,11 @@ export const CompletionEngine = {
         : null
     const subtree = new TaskTree(tasks).descendants(taskId).map((item) => item.id)
     const completedIds = new Set([taskId, ...subtree])
-    const updatedTasks = tasks.map((t) =>
-      completedIds.has(t.id) ? { ...t, completed: true, notDone: false } : t,
-    )
+    const updatedTasks = tasks.map((t) => {
+      if (!completedIds.has(t.id)) return t
+      const next = { ...t, completed: true, notDone: false }
+      return t.id === taskId ? { ...next, completionEntryId: newEntry?.id ?? null } : next
+    })
     return {
       type: 'Completed',
       tasks: updatedTasks,
@@ -57,5 +59,31 @@ export const CompletionEngine = {
     const subtree = new TaskTree(tasks).descendants(taskId).map((item) => item.id)
     const ids = new Set([taskId, ...subtree])
     return tasks.map((t) => (ids.has(t.id) ? { ...t, notDone: true, completed: false } : t))
+  },
+
+  reopen(args: { taskId: string; tasks: readonly Task[]; entries: readonly TimeEntry[] }): {
+    tasks: Task[]
+    entries: TimeEntry[]
+  } {
+    const { taskId, tasks, entries } = args
+    const task = tasks.find((item) => item.id === taskId)
+    if (!task) return { tasks: [...tasks], entries: [...entries] }
+    const ids = new Set([taskId, ...new TaskTree(tasks).descendants(taskId).map((item) => item.id)])
+    const completionEntryIds = new Set(
+      tasks.flatMap((item) =>
+        ids.has(item.id) && item.completionEntryId !== null ? [item.completionEntryId] : [],
+      ),
+    )
+    return {
+      tasks: tasks.map((item) =>
+        ids.has(item.id)
+          ? { ...item, completed: false, notDone: false, completionEntryId: null }
+          : item,
+      ),
+      entries:
+        completionEntryIds.size === 0
+          ? [...entries]
+          : entries.filter((entry) => !completionEntryIds.has(entry.id)),
+    }
   },
 }

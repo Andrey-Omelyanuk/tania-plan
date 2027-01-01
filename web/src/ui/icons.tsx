@@ -32,6 +32,9 @@ export const Play = (p: IconProps) => (
 export const Stop = (p: IconProps) => (
   <Svg {...p}><rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor" stroke="none" /></Svg>
 )
+export const Undo = (p: IconProps) => (
+  <Svg {...p}><path d="M9 7 4 12l5 5M4 12h9a6 6 0 0 1 6 6v1" /></Svg>
+)
 export const Edit = (p: IconProps) => <Svg {...p}><path d="M4 20h4L19 9l-4-4L4 16v4zM13.5 6.5l4 4" /></Svg>
 export const Trash = (p: IconProps) => (
   <Svg {...p}><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" /></Svg>

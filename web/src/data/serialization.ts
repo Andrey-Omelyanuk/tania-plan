@@ -117,6 +117,7 @@ function readTask(value: unknown): Task | null {
     notDone: value.notDone === true,
     rolledOver: value.rolledOver === true,
     createdAtMillis: int(value.createdAtMillis) ?? 0,
+    completionEntryId: typeof value.completionEntryId === 'string' ? value.completionEntryId : null,
   }
 }
 

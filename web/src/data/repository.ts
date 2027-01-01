@@ -228,13 +228,26 @@ export class PlannerRepository {
   }
 
   setTaskCompleted(taskId: string, completed: boolean): void {
+    if (!completed) {
+      this.reopenTask(taskId)
+      return
+    }
     const ids = new Set([taskId, ...new TaskTree(this.current.tasks).descendants(taskId).map((task) => task.id)])
     this.persist({
       ...this.current,
       tasks: this.current.tasks.map((task) =>
-        ids.has(task.id) ? { ...task, completed, notDone: false } : task,
+        ids.has(task.id) ? { ...task, completed: true, notDone: false } : task,
       ),
     })
+  }
+
+  reopenTask(taskId: string): void {
+    const result = CompletionEngine.reopen({
+      taskId,
+      tasks: this.current.tasks,
+      entries: this.current.entries,
+    })
+    this.persist({ ...this.current, tasks: result.tasks, entries: result.entries })
   }
 
   rollOverTo(today: LocalDate): void {

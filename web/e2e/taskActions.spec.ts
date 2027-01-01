@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
+import { addTask, card, openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
 
 const unscheduled = (page: Page) => page.getByRole('region', { name: 'Задачи дня без времени' })
 
@@ -100,4 +100,67 @@ test('быстрые действия есть и в списках «Перио
   await expect(list.getByRole('button', { name: 'Выполнить: Отчёт' })).toBeVisible()
   await expect(list.getByRole('button', { name: 'Не выполнена: Отчёт' })).toBeVisible()
   await expect(list.getByRole('button', { name: 'Удалить: Отчёт' })).toBeVisible()
+})
+
+test('выполнение задачи из списка можно отменить и вернуть её в работу', async ({ page }) => {
+  await openApp(page)
+  await quickAdd(page, 'Позвонить')
+  await unscheduled(page).getByRole('button', { name: 'Выполнить: Позвонить' }).click()
+  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
+  await ask.getByLabel('Минут').fill('15')
+  await ask.getByRole('button', { name: 'Выполнено' }).click()
+  await expect(unscheduled(page)).toContainText('выполнена')
+
+  await unscheduled(page).getByRole('button', { name: 'Вернуть в работу: Позвонить' }).click()
+
+  await expect(page.getByRole('status')).toHaveText('Выполнение отменено')
+  await expect(unscheduled(page)).not.toContainText('выполнена')
+  await expect(unscheduled(page).getByRole('button', { name: 'Выполнить: Позвонить' })).toBeVisible()
+  await expect(unscheduled(page)).toContainText('0%')
+})
+
+test('выполнение задачи со временем можно отменить из карточки', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Звонок', start: '12:00', minutes: 30 })
+  await card(page, 'Звонок').click()
+  await page.getByRole('button', { name: 'Выполнено', exact: true }).click()
+  await expect(card(page, 'Звонок')).toHaveClass(/is-completed/)
+
+  await card(page, 'Звонок').click()
+  const sheet = page.getByRole('dialog', { name: 'Звонок' })
+  await sheet.getByRole('button', { name: 'Вернуть в работу' }).click()
+
+  await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(card(page, 'Звонок')).not.toHaveClass(/is-completed/)
+})
+
+test('название задачи всегда занимает всю ширину карточки, а плашки идут в столбик', async ({ page }) => {
+  await openApp(page)
+  await quickAdd(page, 'Очень длинное название задачи для проверки переноса и ширины')
+  await quickAdd(page, 'Короткая')
+  await unscheduled(page).getByRole('button', { name: 'Выполнить: Короткая' }).click()
+  const ask = page.getByRole('dialog', { name: 'Сколько времени заняло?' })
+  await ask.getByLabel('Минут').fill('15')
+  await ask.getByRole('button', { name: 'Выполнено' }).click()
+
+  const rows = unscheduled(page).locator('.task-row')
+  const longRow = rows.filter({ hasText: 'Очень длинное название' })
+  const shortRow = rows.filter({ hasText: 'Короткая' })
+  const titleWidth = (row: ReturnType<typeof rows.filter>) =>
+    row.locator('.task-row__title').evaluate((element) => element.getBoundingClientRect().width)
+  const longWidth = await titleWidth(longRow)
+  const shortWidth = await titleWidth(shortRow)
+  const rowWidth = await shortRow.evaluate((element) => element.getBoundingClientRect().width)
+
+  expect(Math.abs(longWidth - shortWidth)).toBeLessThanOrEqual(1)
+  expect(longWidth).toBeGreaterThan(rowWidth - 40)
+
+  for (const row of [longRow, shortRow]) {
+    const chips = row.locator('.task-row__chips .task-chip')
+    await expect(chips).toHaveCount(2)
+    const first = (await chips.nth(0).boundingBox())!
+    const second = (await chips.nth(1).boundingBox())!
+    expect(second.y).toBeGreaterThan(first.y + first.height - 1)
+    expect(Math.abs(second.x - first.x)).toBeLessThan(2)
+  }
 })

@@ -35,6 +35,8 @@ export interface Task {
   readonly notDone: boolean
   readonly rolledOver: boolean
   readonly createdAtMillis: number
+  /** Manual time entry created by completing this task; removed when completion is undone. */
+  readonly completionEntryId: string | null
 }
 
 export type NewTask = Pick<Task, 'id' | 'title'> & Partial<Task>
@@ -52,6 +54,7 @@ export function makeTask(fields: NewTask): Task {
     notDone: false,
     rolledOver: false,
     createdAtMillis: 0,
+    completionEntryId: null,
     ...fields,
   }
 }

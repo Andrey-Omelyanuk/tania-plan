@@ -81,6 +81,42 @@ describe('PlannerRepository', () => {
     })
   })
 
+  test('отмена выполнения возвращает задачу в работу и убирает время, созданное при выполнении', () => {
+    const repo = repository()
+    repo.addTask(scheduleTask(makeTask({ id: 't', title: 'Задача' }), date, minuteOfDay(9, 0), 60))
+    repo.completeTask('t', null)
+
+    const entryId = repo.data.entries[0]!.id
+    expect(repo.data.tasks[0]).toMatchObject({ completed: true, completionEntryId: entryId })
+
+    repo.reopenTask('t')
+
+    expect(repo.data.tasks[0]).toMatchObject({
+      completed: false,
+      notDone: false,
+      completionEntryId: null,
+      startMinute: minuteOfDay(9, 0),
+      durationMinutes: 60,
+    })
+    expect(repo.data.entries).toEqual([])
+  })
+
+  test('отмена выполнения оставляет время, записанное трекингом', () => {
+    let now = at(9, 0)
+    const repo = repository(new MemoryStorage(), () => now)
+    repo.addTask(scheduleTask(makeTask({ id: 't', title: 'Задача' }), date, minuteOfDay(9, 0), 60))
+    repo.startTracking('t')
+    now = at(9, 10)
+    repo.completeTask('t', null)
+    const tracked = repo.data.entries[0]!
+    expect(tracked.source).toBe('TRACKING')
+
+    repo.reopenTask('t')
+
+    expect(repo.data.tasks[0]).toMatchObject({ completed: false, completionEntryId: null })
+    expect(repo.data.entries).toEqual([tracked])
+  })
+
   test('даже короткий трекинг при выполнении даёт хотя бы одну минуту и слот в расписании', () => {
     let now = at(9, 0)
     const repo = repository(new MemoryStorage(), () => now)
