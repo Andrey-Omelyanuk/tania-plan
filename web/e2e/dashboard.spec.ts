@@ -5,46 +5,77 @@ async function openDashboard(page: Page) {
   await openTab(page, 'Обзор')
 }
 
+async function expandWidget(page: Page, widget: 'blog' | 'family') {
+  const title = widget === 'blog' ? 'Прогресс по блогу' : 'Семья'
+  const details = page.locator(`section[aria-label="Подробности: ${title}"]`)
+  if ((await details.count()) === 0) {
+    await page.locator(`.module-tile[data-widget="${widget}"] .module-tile__main`).click()
+  }
+  await expect(details).toBeVisible()
+  return details
+}
+
+async function openBlog(page: Page) {
+  await openDashboard(page)
+  const details = await expandWidget(page, 'blog')
+  await details.getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+}
+
 async function openFamily(page: Page, tab: 'Бюджет' | 'Здоровье и питомцы' | 'Отношения' | 'Быт' | 'События') {
   await openDashboard(page)
-  await page.locator('section[aria-label="Семья"]').getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
+  if (tab === 'Бюджет') {
+    await page.locator('.module-tile[data-widget="family"]').getByRole('button', { name: 'Бюджет', exact: true }).click()
+    return
+  }
+  const details = await expandWidget(page, 'family')
+  await details.getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
   await page.getByRole('tab', { name: tab, exact: true }).click()
 }
 
-test('на дашборде сверху «Сегодня», ниже карточки «Прогресс по блогу» и «Семья»', async ({ page }) => {
+test('на дашборде сверху «Сегодня», ниже плитки «Прогресс по блогу» и «Семья» рядом', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
 
   await expect(page.getByRole('heading', { name: 'Сегодня' })).toBeVisible()
-  const blog = page.locator('section[aria-label="Прогресс по блогу"]')
-  const family = page.locator('section[aria-label="Семья"]')
+  const blog = page.locator('.module-tile[data-widget="blog"]')
+  const family = page.locator('.module-tile[data-widget="family"]')
   await expect(blog).toBeVisible()
   await expect(family).toBeVisible()
+  const blogBox = (await blog.boundingBox())!
+  const familyBox = (await family.boundingBox())!
+  expect(Math.abs(blogBox.y - familyBox.y)).toBeLessThan(4)
+  expect(blogBox.x).toBeLessThan(familyBox.x)
   await expect(blog).toContainText('Постов пока нет')
-  await expect(blog.getByRole('button', { name: 'Создать первый пост' })).toBeVisible()
   await expect(family).toContainText('Бюджет')
-  await expect(family).toContainText('Здоровье и питомцы')
-  await expect(family).toContainText('Отношения')
-  await expect(family).toContainText('Быт')
-  await expect(family).toContainText('События семьи')
+
+  const blogDetails = await expandWidget(page, 'blog')
+  await expect(blogDetails.getByRole('button', { name: 'Создать первый пост' })).toBeVisible()
+  const familyDetails = await expandWidget(page, 'family')
+  await expect(familyDetails).toContainText('Здоровье и питомцы')
+  await expect(familyDetails).toContainText('Отношения')
+  await expect(familyDetails).toContainText('Быт')
+  await expect(familyDetails).toContainText('События семьи')
 })
 
-test('карточки дашборда сворачиваются и разворачиваются', async ({ page }) => {
+test('плитки дашборда разворачивают карточку вниз и сворачиваются', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
-  const blog = page.locator('section[aria-label="Прогресс по блогу"]')
+  const blogTile = page.locator('.module-tile[data-widget="blog"]')
+  const details = page.locator('section[aria-label="Подробности: Прогресс по блогу"]')
 
-  await blog.getByRole('button', { name: 'Свернуть виджет «Прогресс по блогу»' }).click()
-  await expect(blog.locator('.dash-empty')).toHaveCount(0)
-  await expect(blog.getByRole('button', { name: 'Развернуть виджет «Прогресс по блогу»' })).toBeVisible()
-  await blog.getByRole('button', { name: 'Развернуть виджет «Прогресс по блогу»' }).click()
-  await expect(blog.locator('.dash-empty')).toBeVisible()
+  await expect(details).toHaveCount(0)
+  await blogTile.locator('.module-tile__main').click()
+  await expect(details).toBeVisible()
+  await details.getByRole('button', { name: 'Свернуть виджет «Прогресс по блогу»' }).click()
+  await expect(details).toHaveCount(0)
+  await blogTile.locator('.module-tile__main').click()
+  await expect(details).toBeVisible()
 })
 
 test('быстрые действия блога «+ Идея» и «+ Черновик» на дашборде создают пост', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
-  const blog = page.locator('section[aria-label="Прогресс по блогу"]')
+  const blog = await expandWidget(page, 'blog')
 
   await blog.getByRole('button', { name: 'Создать первый пост' }).click()
   let dialog = page.getByRole('dialog')
@@ -65,9 +96,7 @@ test('быстрые действия блога «+ Идея» и «+ Черн�
 
 test('модуль блога открывается и показывает канбан, календарь, ритм, цель, бэклог и график', async ({ page }) => {
   await openApp(page)
-  await openFamily(page, 'Бюджет')
-  await page.getByRole('button', { name: 'Назад' }).click()
-  await page.locator('section[aria-label="Прогресс по блогу"]').getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+  await openBlog(page)
 
   await expect(page.getByRole('heading', { name: 'Прогресс по блогу' })).toBeVisible()
   const kanban = page.locator('section[aria-label="Канбан блога"]')
@@ -83,8 +112,7 @@ test('модуль блога открывается и показывает к�
 
 test('в блоге можно создать пост с тегами, дедлайном, словами и ссылкой и сменить статус', async ({ page }) => {
   await openApp(page)
-  await openDashboard(page)
-  await page.locator('section[aria-label="Прогресс по блогу"]').getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+  await openBlog(page)
   await page.getByRole('button', { name: 'Новый пост' }).click()
   const dialog = page.getByRole('dialog')
 
@@ -115,8 +143,7 @@ test('в блоге можно создать пост с тегами, дедл
 
 test('цель блога сохраняется кольцом прогресса', async ({ page }) => {
   await openApp(page)
-  await openDashboard(page)
-  await page.locator('section[aria-label="Прогресс по блогу"]').getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+  await openBlog(page)
 
   await page.getByRole('textbox', { name: 'Цель публикаций' }).fill('4')
   await page.getByRole('button', { name: 'Сохранить цель' }).click()
@@ -135,8 +162,7 @@ test('цель блога сохраняется кольцом прогресс
 
 test('календарь публикаций и аналитика показывают пост с просмотрами', async ({ page }) => {
   await openApp(page)
-  await openDashboard(page)
-  await page.locator('section[aria-label="Прогресс по блогу"]').getByRole('button', { name: 'Открыть модуль «Прогресс по блогу»' }).click()
+  await openBlog(page)
 
   await page.getByRole('button', { name: 'Новый пост' }).click()
   const dialog = page.getByRole('dialog')
@@ -157,7 +183,8 @@ test('календарь публикаций и аналитика показы
 test('семейный модуль открывается с подмодулями и поиском', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
-  await page.locator('section[aria-label="Семья"]').getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
+  const familyDetails = await expandWidget(page, 'family')
+  await familyDetails.getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
 
   await expect(page.getByRole('heading', { name: 'Семья' })).toBeVisible()
   const tabs = page.getByRole('tablist', { name: 'Разделы семьи' })
@@ -305,7 +332,8 @@ test('событие семьи с напоминанием показывает
 
   await page.getByRole('button', { name: 'Назад' }).click()
   await expect(page.getByRole('region', { name: 'Напоминания' })).toContainText('Событие «Семейный ужин»')
-  await expect(page.locator('section[aria-label="Семья"]')).toContainText('Семейный ужин')
+  const familyDetails = await expandWidget(page, 'family')
+  await expect(familyDetails).toContainText('Семейный ужин')
 })
 
 test('быстрое действие семьи на дашборде оплачивает ближайший платёж', async ({ page }) => {
@@ -317,7 +345,7 @@ test('быстрое действие семьи на дашборде опла�
   await page.getByRole('button', { name: 'Добавить', exact: true }).click()
   await page.getByRole('button', { name: 'Назад' }).click()
 
-  const family = page.locator('section[aria-label="Семья"]')
+  const family = await expandWidget(page, 'family')
   await expect(family).toContainText('Интернет')
   await family.getByRole('button', { name: 'Оплатить' }).click()
   await expect(family).not.toContainText('Ближайший платёж')

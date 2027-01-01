@@ -171,6 +171,24 @@ export function DayScreen({
         />
       </header>
 
+      {view === 'CLOCK' ? (
+        <ClockView
+          timeline={timeline}
+          isToday={isToday}
+          now={now}
+          actions={actions}
+          subtasksByParent={subtasksByParent}
+        />
+      ) : (
+        <Timeline
+          orientation={view === 'HORIZONTAL' ? 'horizontal' : 'vertical'}
+          timeline={timeline}
+          isToday={isToday}
+          now={now}
+          actions={actions}
+        />
+      )}
+
       {unscheduled.length > 0 && (
         <section className="unscheduled" aria-label="Задачи дня без времени">
           <div className="section-title">Без времени</div>
@@ -193,24 +211,6 @@ export function DayScreen({
             />
           ))}
         </section>
-      )}
-
-      {view === 'CLOCK' ? (
-        <ClockView
-          timeline={timeline}
-          isToday={isToday}
-          now={now}
-          actions={actions}
-          subtasksByParent={subtasksByParent}
-        />
-      ) : (
-        <Timeline
-          orientation={view === 'HORIZONTAL' ? 'horizontal' : 'vertical'}
-          timeline={timeline}
-          isToday={isToday}
-          now={now}
-          actions={actions}
-        />
       )}
 
       {selection.active && (

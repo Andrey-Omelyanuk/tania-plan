@@ -34,13 +34,27 @@ async function addTask(
 test('неделя на «Периодах» показана семью днями с понедельника по воскресенье', async ({ page }) => {
   await openApp(page)
   await openPeriods(page, 'Неделя')
-  const days = weekCalendar(page).getByRole('button')
+  const days = weekCalendar(page).locator('.week-day')
+  const dates = weekCalendar(page).locator('.week-day__date')
 
   await expect(days).toHaveCount(7)
-  await expect(days.first()).toHaveAccessibleName(/^9 ноября, понедельник,/)
-  await expect(days.first()).toContainText('Пн')
-  await expect(days.last()).toHaveAccessibleName(/^15 ноября, воскресенье,/)
-  await expect(days.last()).toContainText('Вс')
+  await expect(dates.first()).toHaveAccessibleName(/^9 ноября, понедельник,/)
+  await expect(dates.first()).toContainText('Пн')
+  await expect(dates.last()).toHaveAccessibleName(/^15 ноября, воскресенье,/)
+  await expect(dates.last()).toContainText('Вс')
+  await expect(days.last()).toHaveClass(/week-day--wide/)
+})
+
+test('неделя на стыке лет подписана коротко в одну строку', async ({ page }) => {
+  await openApp(page, new Date('2026-12-30T08:00:00+03:00'))
+  await openPeriods(page, 'Неделя')
+  const label = page.locator('.date-nav__label')
+
+  await expect(label).toContainText('28 декабря – 3 января')
+  await expect(label).not.toContainText('2026')
+  await expect(label).not.toContainText('2027')
+  const whiteSpace = await label.locator('span').last().evaluate((el) => getComputedStyle(el).whiteSpace)
+  expect(whiteSpace).toBe('nowrap')
 })
 
 test('месяц на «Периодах» показан сеткой его дней, недели в ней начинаются с понедельника', async ({ page }) => {
@@ -148,17 +162,49 @@ test('общий список периода выводится под кале�
   expect((await general.boundingBox())!.y).toBeGreaterThanOrEqual(calendarBox.y + calendarBox.height)
 })
 
-test('нажатие на день в неделе показывает внизу список этого дня вместо общего', async ({ page }) => {
+test('под каждым днём недели видны задачи этого дня', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Отчёт', horizon: 'Неделя', due: '2026-11-13' })
   await addTask(page, { title: 'Позвонить', due: '2026-11-11' })
   await openPeriods(page, 'Неделя')
 
+  const wednesday = weekCalendar(page).locator('.week-day[data-date="2026-11-11"]')
+  await expect(wednesday).toContainText('Позвонить')
+  await expect(wednesday).not.toContainText('Отчёт')
+  await expect(list(page, 'Задачи недели')).toContainText('Отчёт')
+})
+
+test('нажатие на день недели открывает этот день', async ({ page }) => {
+  await openApp(page)
+  await openPeriods(page, 'Неделя')
   await cell(weekCalendar(page), '11 ноября').click()
 
-  await expect(list(page, '11 ноября, среда')).toContainText('Позвонить')
-  await expect(list(page, '11 ноября, среда')).not.toContainText('Отчёт')
-  await expect(list(page, 'Задачи недели')).toHaveCount(0)
+  await expect(
+    page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name: 'День', exact: true }),
+  ).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.date-nav__label')).toContainText('11 ноября')
+})
+
+test('на плитке дня недели можно добавить задачу', async ({ page }) => {
+  await openApp(page)
+  await openPeriods(page, 'Неделя')
+  await page.getByRole('button', { name: 'Добавить задачу на 11 ноября' }).click()
+  const input = page.getByLabel('Новая задача на 11 ноября')
+  await input.fill('Полить цветы')
+  await input.press('Enter')
+
+  const wednesday = weekCalendar(page).locator('.week-day[data-date="2026-11-11"]')
+  await expect(wednesday).toContainText('Полить цветы')
+})
+
+test('с плитки дня недели можно удалить задачу', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Позвонить', due: '2026-11-11' })
+  await openPeriods(page, 'Неделя')
+  const wednesday = weekCalendar(page).locator('.week-day[data-date="2026-11-11"]')
+  await wednesday.getByRole('button', { name: 'Удалить: Позвонить' }).click()
+  await page.getByRole('dialog', { name: 'Удалить задачу?' }).getByRole('button', { name: 'Удалить' }).click()
+  await expect(wednesday).not.toContainText('Позвонить')
 })
 
 test('нажатие на день в месяце показывает внизу список этого дня вместо общего', async ({ page }) => {
@@ -191,13 +237,13 @@ test('нажатие на месяц на годе показывает вниз
 
 test('выбранная клетка календаря выделена', async ({ page }) => {
   await openApp(page)
-  await openPeriods(page, 'Неделя')
+  await openPeriods(page, 'Месяц')
 
-  await cell(weekCalendar(page), '11 ноября').click()
+  await cell(monthCalendar(page), '11 ноября').click()
 
-  await expect(weekCalendar(page).locator('[aria-pressed="true"]')).toHaveCount(1)
-  await expect(cell(weekCalendar(page), '11 ноября')).toHaveAttribute('aria-pressed', 'true')
-  await expect(cell(weekCalendar(page), '11 ноября')).toHaveClass(/is-selected/)
+  await expect(monthCalendar(page).locator('[aria-pressed="true"]')).toHaveCount(1)
+  await expect(cell(monthCalendar(page), '11 ноября')).toHaveAttribute('aria-pressed', 'true')
+  await expect(cell(monthCalendar(page), '11 ноября')).toHaveClass(/is-selected/)
 })
 
 test('над списком подписано, чей он: всего периода или выбранного дня или месяца', async ({ page }) => {
@@ -206,8 +252,6 @@ test('над списком подписано, чей он: всего пери
 
   await openPeriods(page, 'Неделя')
   await expect(title('Задачи недели')).toBeVisible()
-  await cell(weekCalendar(page), '11 ноября').click()
-  await expect(title('11 ноября, среда')).toBeVisible()
 
   await openPeriods(page, 'Месяц')
   await expect(title('Задачи месяца')).toBeVisible()
@@ -220,26 +264,48 @@ test('над списком подписано, чей он: всего пери
 
 test('повторное нажатие на выбранную клетку возвращает общий список', async ({ page }) => {
   await openApp(page)
-  await openPeriods(page, 'Неделя')
-  const wednesday = cell(weekCalendar(page), '11 ноября')
+  await openPeriods(page, 'Месяц')
+  const wednesday = cell(monthCalendar(page), '11 ноября')
 
   await wednesday.click()
   await expect(list(page, '11 ноября, среда')).toBeVisible()
   await wednesday.click()
 
-  await expect(list(page, 'Задачи недели')).toBeVisible()
+  await expect(list(page, 'Задачи месяца')).toBeVisible()
   await expect(wednesday).toHaveAttribute('aria-pressed', 'false')
 })
 
 test('листание периода возвращает общий список', async ({ page }) => {
   await openApp(page)
-  await openPeriods(page, 'Неделя')
-  await cell(weekCalendar(page), '11 ноября').click()
+  await openPeriods(page, 'Месяц')
+  await cell(monthCalendar(page), '11 ноября').click()
 
   await page.getByRole('button', { name: 'Вперёд' }).click()
-  await expect(list(page, 'Задачи недели')).toBeVisible()
+  await expect(list(page, 'Задачи месяца')).toBeVisible()
   await page.getByRole('button', { name: 'Назад' }).click()
 
-  await expect(list(page, 'Задачи недели')).toBeVisible()
-  await expect(weekCalendar(page).locator('[aria-pressed="true"]')).toHaveCount(0)
+  await expect(list(page, 'Задачи месяца')).toBeVisible()
+  await expect(monthCalendar(page).locator('[aria-pressed="true"]')).toHaveCount(0)
+})
+
+test('воскресенье занимает широкую плитку под тремя днями', async ({ page }) => {
+  await openApp(page)
+  await openPeriods(page, 'Неделя')
+  const days = weekCalendar(page).locator('.week-day')
+  const monday = (await days.nth(0).boundingBox())!
+  const tuesday = (await days.nth(1).boundingBox())!
+  const wednesday = (await days.nth(2).boundingBox())!
+  const thursday = (await days.nth(3).boundingBox())!
+  const sunday = (await days.nth(6).boundingBox())!
+
+  expect(Math.abs(monday.y - tuesday.y)).toBeLessThan(2)
+  expect(Math.abs(tuesday.y - wednesday.y)).toBeLessThan(2)
+  expect(thursday.y).toBeGreaterThan(monday.y)
+  expect(sunday.y).toBeGreaterThan(thursday.y)
+  expect(sunday.width).toBeGreaterThan(thursday.width * 2.5)
+  const fontSize = await weekCalendar(page)
+    .locator('.week-day__date .calendar__count--label')
+    .first()
+    .evaluate((el) => Number.parseFloat(getComputedStyle(el).fontSize))
+  expect(fontSize).toBeLessThanOrEqual(8.5)
 })

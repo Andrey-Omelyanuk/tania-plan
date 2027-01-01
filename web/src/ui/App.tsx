@@ -120,13 +120,13 @@ export function App() {
     return Math.min(Math.ceil((minuteOfDayAt(now, timeZone) + 1) / 60) * 60, 23 * 60)
   }
 
-  const addQuickTask = (title: string, horizon: Horizon) => {
+  const addQuickTask = (title: string, horizon: Horizon, targetDate: LocalDate = date) => {
     repository.addTask(
       makeTask({
         id: newId(),
         title,
         horizon,
-        dueDate: date,
+        dueDate: targetDate,
         createdAtMillis: Date.now(),
       }),
     )
@@ -207,7 +207,13 @@ export function App() {
             data={data}
             horizon={periodHorizon}
             onHorizonChange={setPeriodHorizon}
-            onAddTask={(title) => addQuickTask(title, periodHorizon)}
+            onAddTask={(title, targetDate) =>
+              addQuickTask(title, targetDate ? 'DAY' : periodHorizon, targetDate ?? date)
+            }
+            onOpenDay={(targetDate) => {
+              setDate(targetDate)
+              setTab('DAY')
+            }}
             onDateChange={setDate}
             onTaskClick={setDetailTaskId}
             onCompleteTask={(id) => completeTasks([id])}

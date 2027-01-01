@@ -1,4 +1,4 @@
-import { useMemo, useState, type CSSProperties } from 'react'
+import { useMemo, useState, type CSSProperties, type FormEvent } from 'react'
 import {
   DAY_MOODS,
   DAY_MOOD_EMOJI,
@@ -53,6 +53,7 @@ export function PeriodsScreen({
   horizon,
   onHorizonChange,
   onAddTask,
+  onOpenDay,
   onDateChange,
   onTaskClick,
   onCompleteTask,
@@ -68,7 +69,8 @@ export function PeriodsScreen({
   data: PlannerData
   horizon: Horizon
   onHorizonChange: (horizon: Horizon) => void
-  onAddTask: (title: string) => void
+  onAddTask: (title: string, targetDate?: LocalDate) => void
+  onOpenDay?: (date: LocalDate) => void
   onDateChange: (date: LocalDate) => void
   onTaskClick: (taskId: string) => void
   onCompleteTask: (taskId: string) => void
@@ -116,12 +118,14 @@ export function PeriodsScreen({
       allTaskIds,
     )
   const countOf = (cell: LocalDate) => listOfCell(cell).length
-  const tasks = selected === null ? general : listOfCell(selected)
+  const tasks = horizon === 'WEEK' || selected === null ? general : listOfCell(selected)
   const taskSelection = useTaskSelection(`${periodKey}:${selected ?? ''}`)
   const title =
-    selected === null
-      ? GENERAL_TITLE[horizon]
-      : periodLabel(selected, horizon === 'YEAR' ? 'MONTH' : 'DAY', today)
+    horizon === 'WEEK'
+      ? GENERAL_TITLE.WEEK
+      : selected === null
+        ? GENERAL_TITLE[horizon]
+        : periodLabel(selected, horizon === 'YEAR' ? 'MONTH' : 'DAY', today)
 
   const previousWeekRange = Periods.range('WEEK', plusDays(date, -7))
   const currentWeekEnd = Periods.range('WEEK', date).endInclusive
@@ -211,11 +215,17 @@ export function PeriodsScreen({
       />
 
       {horizon === 'WEEK' && (
-        <div className="calendar calendar--week" role="group" aria-label="Календарь недели">
-          {PeriodCalendar.weekDays(date).map((day) => (
-            <DayCell key={day} day={day} withWeekday {...cellProps} />
-          ))}
-        </div>
+        <WeekBoard
+          days={PeriodCalendar.weekDays(date)}
+          tasksOf={listOfCell}
+          today={today}
+          moodOf={moodOf}
+          percentOf={(id) => progress.percent(id)}
+          onTaskClick={onTaskClick}
+          onAddTask={onAddTask}
+          onDeleteTask={onDeleteTask}
+          onOpenDay={onOpenDay}
+        />
       )}
 
       {horizon === 'MONTH' && (
@@ -353,6 +363,148 @@ export function PeriodsScreen({
         />
       )}
     </div>
+  )
+}
+
+function WeekBoard({
+  days,
+  tasksOf,
+  today,
+  moodOf,
+  percentOf,
+  onTaskClick,
+  onAddTask,
+  onDeleteTask,
+  onOpenDay,
+}: {
+  days: LocalDate[]
+  tasksOf: (day: LocalDate) => Task[]
+  today: LocalDate
+  moodOf: (day: LocalDate) => DayMood | null
+  percentOf: (taskId: string) => number
+  onTaskClick: (taskId: string) => void
+  onAddTask: (title: string, targetDate?: LocalDate) => void
+  onDeleteTask: (taskId: string) => void
+  onOpenDay?: (date: LocalDate) => void
+}) {
+  const [addingDay, setAddingDay] = useState<LocalDate | null>(null)
+  const [draft, setDraft] = useState('')
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const title = draft.trim()
+    if (!title || addingDay === null) return
+    onAddTask(title, addingDay)
+    setDraft('')
+    setAddingDay(null)
+  }
+
+  return (
+    <section className="week-board" role="group" aria-label="Календарь недели">
+      {days.map((day, index) => {
+        const tasks = tasksOf(day)
+        const mood = moodOf(day)
+        const count = tasks.length
+        return (
+          <div
+            key={day}
+            className={[
+              'week-day',
+              index === 6 ? 'week-day--wide' : '',
+              day === today ? 'is-today' : '',
+            ]
+              .filter(Boolean)
+              .join(' ')}
+            data-date={day}
+          >
+            <div className="week-day__head">
+              <button
+                type="button"
+                className={day === today ? 'week-day__date is-today' : 'week-day__date'}
+                aria-current={day === today ? 'date' : undefined}
+                aria-label={`${dayMonth(day)}, ${weekday(day)}, ${pluralTasks(count)}${mood ? `, ${DAY_MOOD_LABEL[mood]}` : ''}`}
+                title="Открыть день"
+                onClick={() => onOpenDay?.(day)}
+              >
+                <span className="week-day__weekday">{weekdayShort(day)}</span>
+                <span className="week-day__number">{dateParts(day).day}</span>
+                {mood && (
+                  <span className="week-day__mood" data-testid="calendar-mood" aria-hidden="true">
+                    {DAY_MOOD_EMOJI[mood]}
+                  </span>
+                )}
+                <span
+                  className="calendar__count calendar__count--label"
+                  title={count > 0 ? pluralTasks(count) : undefined}
+                >
+                  {count > 0 ? pluralTasks(count) : ''}
+                </span>
+              </button>
+              <button
+                type="button"
+                className="week-day__add"
+                aria-label={`Добавить задачу на ${dayMonth(day)}`}
+                onClick={() => {
+                  setAddingDay(addingDay === day ? null : day)
+                  setDraft('')
+                }}
+              >
+                +
+              </button>
+            </div>
+
+            {addingDay === day && (
+              <form className="week-day__form" onSubmit={submit}>
+                <input
+                  className="input input--small"
+                  autoFocus
+                  aria-label={`Новая задача на ${dayMonth(day)}`}
+                  placeholder="Задача"
+                  value={draft}
+                  onChange={(event) => setDraft(event.target.value)}
+                />
+                <button type="submit" className="button button--small button--primary">
+                  ОК
+                </button>
+              </form>
+            )}
+
+            {tasks.length > 0 && (
+              <div className="week-day__tasks">
+                {tasks.map((task) => (
+                  <div
+                    key={task.id}
+                    className={`week-day__task ${task.completed ? 'is-completed' : ''} ${task.notDone ? 'is-not-done' : ''}`}
+                  >
+                    <button
+                      type="button"
+                      className="week-day__task-open"
+                      onClick={() => onTaskClick(task.id)}
+                      title={`${task.title} · ${percentOf(task.id)}%`}
+                    >
+                      <span className={task.completed || task.notDone ? 'is-done' : ''}>
+                        {task.title || 'Без названия'}
+                      </span>
+                      {task.startMinute !== null && (
+                        <span className="week-day__task-time">{formatMinuteOfDay(task.startMinute)}</span>
+                      )}
+                    </button>
+                    <button
+                      type="button"
+                      className="week-day__task-remove"
+                      aria-label={`Удалить: ${task.title || 'Без названия'}`}
+                      onClick={() => onDeleteTask(task.id)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </section>
   )
 }
 

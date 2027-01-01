@@ -3,7 +3,12 @@ import { addTask, card, openApp, openMode, openTab, openUnscheduledTask, quickAd
 
 async function openFamily(page: Page, tab: 'Бюджет' | 'Здоровье и питомцы' | 'Отношения' | 'Быт' | 'События') {
   await openTab(page, 'Обзор')
-  await page.locator('section[aria-label="Семья"]').getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
+  if (tab === 'Бюджет') {
+    await page.locator('.module-tile[data-widget="family"]').getByRole('button', { name: 'Бюджет', exact: true }).click()
+    return
+  }
+  await page.locator('.module-tile[data-widget="family"] .module-tile__main').click()
+  await page.getByRole('button', { name: 'Открыть модуль «Семья»' }).click()
   await page.getByRole('tab', { name: tab, exact: true }).click()
 }
 
@@ -205,7 +210,8 @@ test('статистика показывает динамику за перио
 test('карточка блога после создания поста показывает цель, визуальный ритм и быстрые кнопки', async ({ page }) => {
   await openApp(page)
   await openTab(page, 'Обзор')
-  const blog = page.locator('section[aria-label="Прогресс по блогу"]')
+  await page.locator('.module-tile[data-widget="blog"] .module-tile__main').click()
+  const blog = page.locator('section[aria-label="Подробности: Прогресс по блогу"]')
 
   await blog.getByRole('button', { name: 'Создать первый пост' }).click()
   const dialog = page.getByRole('dialog')
@@ -420,4 +426,47 @@ test('колонка «Ориентир» сужается под коротки
     })
     .toBeGreaterThan(mediumWidth)
   expect(longWidth).toBeLessThanOrEqual(172)
+})
+
+test('на экране дня задачи без времени идут после ленты и циферблата', async ({ page }) => {
+  await openApp(page)
+  await addTask(page, { title: 'Встреча', start: '09:00', minutes: 30 })
+  await quickAdd(page, 'Без времени')
+
+  const follows = (first: string, second: string) =>
+    page.evaluate(
+      ([a, b]) => {
+        const firstEl = document.querySelector(a!)
+        const secondEl = document.querySelector(b!)
+        return Boolean(
+          firstEl &&
+            secondEl &&
+            firstEl.compareDocumentPosition(secondEl) & Node.DOCUMENT_POSITION_FOLLOWING,
+        )
+      },
+      [first, second],
+    )
+
+  expect(await follows('[data-testid="timeline"]', 'section[aria-label="Задачи дня без времени"]')).toBe(true)
+  await page.getByRole('radiogroup', { name: 'Вид дня' }).getByRole('radio', { name: 'Круглые часы' }).click()
+  expect(await follows('[data-testid="clock"]', 'section[aria-label="Задачи дня без времени"]')).toBe(true)
+  expect(await follows('[data-testid="clock-list"]', 'section[aria-label="Задачи дня без времени"]')).toBe(true)
+})
+
+test('плитка семьи показывает только ближайшее и сразу открывает бюджет', async ({ page }) => {
+  await openApp(page)
+  await openFamily(page, 'Бюджет')
+  await page.getByLabel('Тип записи', { exact: true }).selectOption('PAYMENT')
+  await page.getByLabel('Название записи бюджета').fill('Интернет')
+  await page.getByLabel('Сумма платежа').fill('700')
+  await page.getByRole('button', { name: 'Добавить', exact: true }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
+
+  const familyTile = page.locator('.module-tile[data-widget="family"]')
+  const summaries = familyTile.locator('.module-tile__summary')
+  await expect(summaries).toHaveCount(1)
+  await expect(summaries).toContainText('Интернет')
+  await familyTile.getByRole('button', { name: 'Бюджет', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Семья' })).toBeVisible()
+  await expect(page.getByRole('tab', { name: 'Бюджет', exact: true })).toHaveAttribute('aria-selected', 'true')
 })

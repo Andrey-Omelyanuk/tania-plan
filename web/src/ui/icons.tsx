@@ -63,6 +63,19 @@ export const OverviewIcon = (p: IconProps) => (
     <rect x="13.5" y="13.5" width="7" height="7" rx="1.6" />
   </Svg>
 )
+export const BlogIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <path d="M5 4h11l3 3v13H5z" />
+    <path d="M8 10h8M8 14h8M8 7h4" />
+  </Svg>
+)
+export const FamilyIcon = (p: IconProps) => (
+  <Svg {...p}>
+    <circle cx="8" cy="8" r="2.5" />
+    <circle cx="16" cy="8" r="2.5" />
+    <path d="M3.5 19a4.5 4.5 0 0 1 9 0M11.5 19a4.5 4.5 0 0 1 9 0" />
+  </Svg>
+)
 export const DayIcon = (p: IconProps) => (
   <Svg {...p}>
     <rect x="3.5" y="5" width="17" height="15.5" rx="3" />

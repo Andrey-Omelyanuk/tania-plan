@@ -26,7 +26,7 @@ import {
   shortDayMonth,
   weekday,
 } from '../format'
-import { ChevronLeft, ChevronRight } from '../icons'
+import { BlogIcon, ChevronLeft, ChevronRight, FamilyIcon } from '../icons'
 import { BlogModule } from '../blog/BlogModule'
 import { FamilyModule, type FamilyTab } from '../family/FamilyModule'
 
@@ -34,6 +34,17 @@ type View =
   | { kind: 'OVERVIEW' }
   | { kind: 'BLOG'; startStatus?: BlogPostStatus }
   | { kind: 'FAMILY'; tab: FamilyTab }
+
+type WidgetKey = 'blog' | 'family'
+
+function readStoredWidget(key: string): WidgetKey | null {
+  try {
+    const value = localStorage.getItem(key)
+    return value === 'blog' || value === 'family' ? value : null
+  } catch {
+    return null
+  }
+}
 
 interface Reminder {
   id: string
@@ -53,8 +64,21 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
   const today = dateOf(now, timeZone)
   const nowMinute = minuteOfDayAt(now, timeZone)
   const [view, setView] = useState<View>({ kind: 'OVERVIEW' })
-  const [collapsed, setCollapsed] = useState({ blog: false, family: false })
+  const [openWidget, setOpenWidget] = useState<WidgetKey | null>(() => readStoredWidget('dashboard-open-widget'))
+  const [lastWidget, setLastWidget] = useState<WidgetKey>(
+    () => readStoredWidget('dashboard-last-widget') ?? readStoredWidget('dashboard-open-widget') ?? 'blog',
+  )
   const screenRef = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    try {
+      if (openWidget === null) localStorage.removeItem('dashboard-open-widget')
+      else localStorage.setItem('dashboard-open-widget', openWidget)
+      localStorage.setItem('dashboard-last-widget', lastWidget)
+    } catch {
+      // Storage may be unavailable in private mode; the layout still works without the preference.
+    }
+  }, [openWidget, lastWidget])
 
   // The dashboard scroll container is reused by detail pages; a card lower on the page
   // should open its module from the top, not keep the old scroll offset.
@@ -185,6 +209,68 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
     return list.slice(0, 3)
   }, [activeReminders, data.healthEvents, data.petVaccinations, data.blogPosts, budgetSummary.payments, today])
 
+  const nearestFamily = useMemo(() => {
+    const candidates: Array<{ date: string; text: string; tone: 'overdue' | 'soon' | 'ok' | null }> = []
+    const payment = budgetSummary.nearestPayment
+    if (payment) {
+      candidates.push({
+        date: payment.date,
+        text: `Платёж: ${payment.title || 'обязательный платёж'} · ${shortDayMonth(payment.date)}`,
+        tone: deadlineTone(payment.date, today),
+      })
+    }
+    if (nearestHealth) {
+      candidates.push({
+        date: nearestHealth.dueDate,
+        text: `Здоровье: ${nearestHealth.subject} · ${shortDayMonth(nearestHealth.dueDate)}`,
+        tone: deadlineTone(nearestHealth.dueDate, today),
+      })
+    }
+    if (nextVaccination) {
+      candidates.push({
+        date: nextVaccination.dueDate,
+        text: `Прививка: ${nextVaccination.pet} · ${shortDayMonth(nextVaccination.dueDate)}`,
+        tone: deadlineTone(nextVaccination.dueDate, today),
+      })
+    }
+    if (nextEvent) {
+      candidates.push({
+        date: nextEvent.date,
+        text: `Событие: ${nextEvent.title} · ${shortDayMonth(nextEvent.date)}`,
+        tone: deadlineTone(nextEvent.date, today),
+      })
+    }
+    if (nearestChore && nearestChore.due) {
+      candidates.push({
+        date: nearestChore.due,
+        text: `Дело: ${nearestChore.title} · ${shortDayMonth(nearestChore.due)}`,
+        tone: deadlineTone(nearestChore.due, today),
+      })
+    }
+    if (candidates.length > 0) {
+      return [...candidates].sort((a, b) => a.date.localeCompare(b.date))[0]!
+    }
+    if (budgetSummary.planned > 0) {
+      const remaining = budgetSummary.planned - budgetSummary.actual
+      return {
+        date: '',
+        text:
+          remaining >= 0
+            ? `Бюджет: остаток ${formatMoney(remaining)}`
+            : `Бюджет: перерасход ${formatMoney(-remaining)}`,
+        tone: null,
+      }
+    }
+    return { date: '', text: 'Бюджет: лимит не задан', tone: null }
+  }, [
+    budgetSummary,
+    nearestChore,
+    nearestHealth,
+    nextEvent,
+    nextVaccination,
+    today,
+  ])
+
   if (view.kind === 'BLOG') {
     return (
       <div className="screen dashboard" ref={screenRef}>
@@ -208,20 +294,35 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
     )
   }
 
-  const setCardCollapsed = (card: 'blog' | 'family') =>
-    setCollapsed((current) => ({ ...current, [card]: !current[card] }))
+  const toggleWidget = (key: WidgetKey) => {
+    setLastWidget(key)
+    setOpenWidget((current) => (current === key ? null : key))
+  }
+
+  const openModule = (key: WidgetKey, nextView: View) => {
+    setLastWidget(key)
+    setView(nextView)
+  }
+
+  const tileOrder: WidgetKey[] = lastWidget === 'family' ? ['family', 'blog'] : ['blog', 'family']
+  const blogTileSummary =
+    data.blogPosts.length === 0
+      ? 'Постов пока нет'
+      : blogGoal.target > 0
+        ? `Опубликовано ${blogDone}/${blogGoal.target}`
+        : `Опубликовано ${blogDone}`
 
   return (
     <div className="screen dashboard" ref={screenRef}>
       <header className="dashboard-today">
         <div className="dashboard-today__head">
-          <div>
-            <h1 className="screen__title">Сегодня</h1>
-            <div className="screen__subtitle dashboard-today__date">
+          <div className="dashboard-today__title-wrap">
+            <h1 className="dashboard-today__title">Сегодня</h1>
+            <span className="dashboard-today__date">
               {dayMonth(today)}, {weekday(today)}
-            </div>
+            </span>
           </div>
-          <button type="button" className="button button--small" onClick={onOpenDay}>
+          <button type="button" className="button button--small dashboard-today__open-day" onClick={onOpenDay}>
             Открыть день
           </button>
         </div>
@@ -265,7 +366,7 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
         />
 
         {todayTasks.length === 0 && (
-          <div className="panel__text">На сегодня задач нет — добавьте первую в поле выше.</div>
+          <div className="dashboard-today__note">На сегодня задач нет — добавьте первую в поле выше.</div>
         )}
         {activeTask && (
           <div className="dashboard-today__now">
@@ -292,8 +393,69 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
         )}
       </header>
 
-      <div className="dashboard-grid">
-        <section className="dash-card" aria-label="Прогресс по блогу">
+      <div className="module-tiles">
+        {tileOrder.map((key) =>
+          key === 'blog' ? (
+            <section
+              key="blog"
+              data-widget="blog"
+              className={openWidget === 'blog' ? 'module-tile is-open' : 'module-tile'}
+              aria-label="Прогресс по блогу"
+            >
+              <button
+                type="button"
+                className="module-tile__main"
+                aria-expanded={openWidget === 'blog'}
+                onClick={() => toggleWidget('blog')}
+              >
+                <span className="module-tile__icon">
+                  <BlogIcon size={20} />
+                </span>
+                <span className="module-tile__body">
+                  <span className="module-tile__title">Прогресс по блогу</span>
+                  <span className="module-tile__summary">{blogTileSummary}</span>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+            </section>
+          ) : (
+            <section
+              key="family"
+              data-widget="family"
+              className={openWidget === 'family' ? 'module-tile is-open' : 'module-tile'}
+              aria-label="Семья"
+            >
+              <button
+                type="button"
+                className="module-tile__main"
+                aria-expanded={openWidget === 'family'}
+                onClick={() => toggleWidget('family')}
+              >
+                <span className="module-tile__icon">
+                  <FamilyIcon size={20} />
+                </span>
+                <span className="module-tile__body">
+                  <span className="module-tile__title">Семья</span>
+                  <span className={`module-tile__summary ${nearestFamily.tone ? `deadline--${nearestFamily.tone}` : ''}`}>
+                    {nearestFamily.text}
+                  </span>
+                </span>
+                <ChevronRight size={18} />
+              </button>
+              <button
+                type="button"
+                className="module-tile__quick"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'BUDGET' })}
+              >
+                Бюджет
+              </button>
+            </section>
+          ),
+        )}
+      </div>
+
+      {openWidget === 'blog' && (
+        <section className="dash-card dash-card--expanded" aria-label="Подробности: Прогресс по блогу">
           <div className="dash-card__head">
             <div>
               <div className="dash-card__title">Прогресс по блогу</div>
@@ -303,120 +465,119 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
               <button
                 type="button"
                 className="icon-button icon-button--small"
-                aria-label={collapsed.blog ? 'Развернуть виджет «Прогресс по блогу»' : 'Свернуть виджет «Прогресс по блогу»'}
-                aria-expanded={!collapsed.blog}
-                onClick={() => setCardCollapsed('blog')}
+                aria-label="Свернуть виджет «Прогресс по блогу»"
+                onClick={() => setOpenWidget(null)}
               >
-                {collapsed.blog ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+                <ChevronLeft size={18} />
               </button>
               <button
                 type="button"
                 className="button button--small"
                 aria-label="Открыть модуль «Прогресс по блогу»"
-                onClick={() => setView({ kind: 'BLOG' })}
+                onClick={() => openModule('blog', { kind: 'BLOG' })}
               >
                 Открыть
               </button>
             </div>
           </div>
 
-          {!collapsed.blog && (
-            <div className="dash-card__body">
-              {data.blogPosts.length === 0 ? (
-                <div className="dash-empty">
-                  <div className="dash-empty__title">Постов пока нет</div>
-                  <p className="panel__text">
-                    Начните с идеи или черновика — цель, ритм и календарь появятся здесь.
-                  </p>
+          <div className="dash-card__body">
+            {data.blogPosts.length === 0 ? (
+              <div className="dash-empty">
+                <div className="dash-empty__title">Постов пока нет</div>
+                <p className="panel__text">
+                  Начните с идеи или черновика — цель, ритм и календарь появятся здесь.
+                </p>
+                <button
+                  type="button"
+                  className="button button--primary"
+                  onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'DRAFT' })}
+                >
+                  Создать первый пост
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="dash-metrics">
+                  <div className="dash-metric">
+                    <span className="dash-metric__label">Опубликовано / цель</span>
+                    {blogGoal.target > 0 ? (
+                      <>
+                        <span className="dash-metric__value">
+                          {blogDone}/{blogGoal.target}
+                        </span>
+                        <span className="dash-metric__sub">{blogGoal.period}</span>
+                      </>
+                    ) : (
+                      <>
+                        <span className="dash-metric__value">{blogDone}</span>
+                        <button
+                          type="button"
+                          className="text-button dash-goal-cta"
+                          onClick={() => openModule('blog', { kind: 'BLOG' })}
+                        >
+                          Задать цель
+                        </button>
+                      </>
+                    )}
+                  </div>
+                  <div className="dash-metric">
+                    <span className="dash-metric__label">В работе</span>
+                    <span className="dash-metric__value">{blogSummary.inWork}</span>
+                  </div>
+                  <div className="dash-metric">
+                    <span className="dash-metric__label">Бэклог</span>
+                    <span className="dash-metric__value">{blogSummary.backlog}</span>
+                  </div>
+                  <div className="dash-metric">
+                    <span className="dash-metric__label">Ближайшая публикация</span>
+                    <span className={`dash-metric__value ${blogTone ? `deadline--${blogTone}` : ''}`}>
+                      {blogSummary.nextPost?.deadline ? shortDayMonth(blogSummary.nextPost.deadline) : '—'}
+                    </span>
+                    <span className="dash-metric__sub">
+                      {blogSummary.nextPost?.title || 'нет запланированных'}
+                    </span>
+                  </div>
+                  <div className="dash-metric">
+                    <span className="dash-metric__label">Ритм за 4 недели</span>
+                    <span className="blog-rhythm" role="img" aria-label="Ритм публикаций за 4 недели">
+                      {blogSummary.rhythm.slice(-4).map((cell) => (
+                        <span
+                          key={cell.weekStart}
+                          className={cell.count > 0 ? 'blog-rhythm__bar is-active' : 'blog-rhythm__bar'}
+                          data-count={cell.count}
+                          title={`Неделя ${shortDayMonth(cell.weekStart)}: ${cell.count}`}
+                          style={{ height: `${Math.max(5, Math.min(cell.count, 4) * 7)}px` }}
+                        />
+                      ))}
+                    </span>
+                    <span className="dash-metric__sub">точки — недели с публикациями</span>
+                  </div>
+                </div>
+                <div className="dash-actions">
                   <button
                     type="button"
-                    className="button button--primary"
-                    onClick={() => setView({ kind: 'BLOG', startStatus: 'DRAFT' })}
+                    className="button button--small"
+                    onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'IDEA' })}
                   >
-                    Создать первый пост
+                    + Идея
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'DRAFT' })}
+                  >
+                    + Черновик
                   </button>
                 </div>
-              ) : (
-                <>
-                  <div className="dash-metrics">
-                    <div className="dash-metric">
-                      <span className="dash-metric__label">Опубликовано / цель</span>
-                      {blogGoal.target > 0 ? (
-                        <>
-                          <span className="dash-metric__value">
-                            {blogDone}/{blogGoal.target}
-                          </span>
-                          <span className="dash-metric__sub">{blogGoal.period}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="dash-metric__value">{blogDone}</span>
-                          <button
-                            type="button"
-                            className="text-button dash-goal-cta"
-                            onClick={() => setView({ kind: 'BLOG' })}
-                          >
-                            Задать цель
-                          </button>
-                        </>
-                      )}
-                    </div>
-                    <div className="dash-metric">
-                      <span className="dash-metric__label">В работе</span>
-                      <span className="dash-metric__value">{blogSummary.inWork}</span>
-                    </div>
-                    <div className="dash-metric">
-                      <span className="dash-metric__label">Бэклог</span>
-                      <span className="dash-metric__value">{blogSummary.backlog}</span>
-                    </div>
-                    <div className="dash-metric">
-                      <span className="dash-metric__label">Ближайшая публикация</span>
-                      <span className={`dash-metric__value ${blogTone ? `deadline--${blogTone}` : ''}`}>
-                        {blogSummary.nextPost?.deadline ? shortDayMonth(blogSummary.nextPost.deadline) : '—'}
-                      </span>
-                      <span className="dash-metric__sub">
-                        {blogSummary.nextPost?.title || 'нет запланированных'}
-                      </span>
-                    </div>
-                    <div className="dash-metric">
-                      <span className="dash-metric__label">Ритм за 4 недели</span>
-                      <span className="blog-rhythm" role="img" aria-label="Ритм публикаций за 4 недели">
-                        {blogSummary.rhythm.slice(-4).map((cell) => (
-                          <span
-                            key={cell.weekStart}
-                            className={cell.count > 0 ? 'blog-rhythm__bar is-active' : 'blog-rhythm__bar'}
-                            data-count={cell.count}
-                            title={`Неделя ${shortDayMonth(cell.weekStart)}: ${cell.count}`}
-                            style={{ height: `${Math.max(5, Math.min(cell.count, 4) * 7)}px` }}
-                          />
-                        ))}
-                      </span>
-                      <span className="dash-metric__sub">точки — недели с публикациями</span>
-                    </div>
-                  </div>
-                  <div className="dash-actions">
-                    <button
-                      type="button"
-                      className="button button--small"
-                      onClick={() => setView({ kind: 'BLOG', startStatus: 'IDEA' })}
-                    >
-                      + Идея
-                    </button>
-                    <button
-                      type="button"
-                      className="button button--small"
-                      onClick={() => setView({ kind: 'BLOG', startStatus: 'DRAFT' })}
-                    >
-                      + Черновик
-                    </button>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
+              </>
+            )}
+          </div>
         </section>
+      )}
 
-        <section className="dash-card" aria-label="Семья">
+      {openWidget === 'family' && (
+        <section className="dash-card dash-card--expanded" aria-label="Подробности: Семья">
           <div className="dash-card__head">
             <div>
               <div className="dash-card__title">Семья</div>
@@ -426,217 +587,214 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
               <button
                 type="button"
                 className="icon-button icon-button--small"
-                aria-label={collapsed.family ? 'Развернуть виджет «Семья»' : 'Свернуть виджет «Семья»'}
-                aria-expanded={!collapsed.family}
-                onClick={() => setCardCollapsed('family')}
+                aria-label="Свернуть виджет «Семья»"
+                onClick={() => setOpenWidget(null)}
               >
-                {collapsed.family ? <ChevronRight size={18} /> : <ChevronLeft size={18} />}
+                <ChevronLeft size={18} />
               </button>
               <button
                 type="button"
                 className="button button--small"
                 aria-label="Открыть модуль «Семья»"
-                onClick={() => setView({ kind: 'FAMILY', tab: 'BUDGET' })}
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'BUDGET' })}
               >
                 Открыть
               </button>
             </div>
           </div>
 
-          {!collapsed.family && (
-            <div className="dash-card__body family-widget">
-              <div className="family-widget-row">
-                <button
-                  type="button"
-                  className="family-widget-row__open"
-                  onClick={() => setView({ kind: 'FAMILY', tab: 'BUDGET' })}
-                >
-                  <span className="family-widget-row__title">Бюджет</span>
-                  <span className="family-widget-row__text">
-                    {budgetSummary.planned > 0
-                      ? `Потрачено ${formatMoney(budgetSummary.actual)} / ${formatMoney(budgetSummary.planned)} / ${
-                          budgetSummary.planned - budgetSummary.actual >= 0
-                            ? `остаток ${formatMoney(budgetSummary.planned - budgetSummary.actual)}`
-                            : `перерасход ${formatMoney(budgetSummary.actual - budgetSummary.planned)}`
-                        }`
-                      : `Потрачено ${formatMoney(budgetSummary.actual)} · лимит не задан`}
-                  </span>
-                  {budgetSummary.planned > 0 && (
-                    <ProgressBar percent={budgetPercent} label="Потрачено от плана" />
-                  )}
-                  {budgetSummary.nearestPayment && (
-                    <span className="family-widget-row__sub">
-                      Ближайший платёж: {budgetSummary.nearestPayment.title || 'платёж'} ·{' '}
-                      <span className={deadlineClass(budgetSummary.nearestPayment.date, today)}>
-                        {shortDayMonth(budgetSummary.nearestPayment.date)}
-                      </span>
-                    </span>
-                  )}
-                </button>
-                <div className="family-widget-row__actions">
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => setView({ kind: 'FAMILY', tab: 'BUDGET' })}
-                  >
-                    + Расход
-                  </button>
-                  {budgetSummary.nearestPayment && (
-                    <button
-                      type="button"
-                      className="button button--small"
-                      onClick={() =>
-                        repository.saveBudgetItem({
-                          ...budgetSummary.nearestPayment!,
-                          actual:
-                            budgetSummary.nearestPayment!.planned > 0
-                              ? budgetSummary.nearestPayment!.planned
-                              : 1,
-                        })
-                      }
-                    >
-                      Оплатить
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="family-widget-row">
-                <button
-                  type="button"
-                  className="family-widget-row__open"
-                  onClick={() => setView({ kind: 'FAMILY', tab: 'HEALTH' })}
-                >
-                  <span className="family-widget-row__title">Здоровье и питомцы</span>
-                  <span className="family-widget-row__text">
-                    {healthOverdue > 0 ? (
-                      <span className="deadline--overdue">Просрочено: {healthOverdue}</span>
-                    ) : (
-                      'Просроченных нет'
-                    )}
-                    {nextVaccination && ` · прививка: ${shortDayMonth(nextVaccination.dueDate)}`}
-                  </span>
-                  {nearestHealth && (
-                    <span className="family-widget-row__sub">
-                      Ближайшее: {nearestHealth.subject} · {shortDayMonth(nearestHealth.dueDate)}
-                    </span>
-                  )}
-                </button>
-                <div className="family-widget-row__actions">
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => setView({ kind: 'FAMILY', tab: 'HEALTH' })}
-                  >
-                    + Прививка
-                  </button>
-                  {nearestHealth && (
-                    <button
-                      type="button"
-                      className="button button--small"
-                      onClick={() => repository.completeHealthEvent(nearestHealth.id)}
-                    >
-                      Готово
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="family-widget-row">
-                <button
-                  type="button"
-                  className="family-widget-row__open"
-                  onClick={() => setView({ kind: 'FAMILY', tab: 'RELATIONSHIPS' })}
-                >
-                  <span className="family-widget-row__title">Отношения</span>
-                  <span className="family-widget-row__text">
-                    Пульс недели: {pulse.currentWeekMood === null ? '—' : `${formatPoints(pulse.currentWeekMood)}/5`} ·
-                    ритуалы: {pulse.ritualsDone}/5
-                  </span>
+          <div className="dash-card__body family-widget">
+            <div className="family-widget-row">
+              <button
+                type="button"
+                className="family-widget-row__open"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'BUDGET' })}
+              >
+                <span className="family-widget-row__title">Бюджет</span>
+                <span className="family-widget-row__text">
+                  {budgetSummary.planned > 0
+                    ? `Потрачено ${formatMoney(budgetSummary.actual)} / ${formatMoney(budgetSummary.planned)} / ${
+                        budgetSummary.planned - budgetSummary.actual >= 0
+                          ? `остаток ${formatMoney(budgetSummary.planned - budgetSummary.actual)}`
+                          : `перерасход ${formatMoney(budgetSummary.actual - budgetSummary.planned)}`
+                      }`
+                    : `Потрачено ${formatMoney(budgetSummary.actual)} · лимит не задан`}
+                </span>
+                {budgetSummary.planned > 0 && (
+                  <ProgressBar percent={budgetPercent} label="Потрачено от плана" />
+                )}
+                {budgetSummary.nearestPayment && (
                   <span className="family-widget-row__sub">
-                    {pulse.topic ? `Тема для разговора: ${pulse.topic}` : 'Тема для разговора: пока нет'}
+                    Ближайший платёж: {budgetSummary.nearestPayment.title || 'платёж'} ·{' '}
+                    <span className={deadlineClass(budgetSummary.nearestPayment.date, today)}>
+                      {shortDayMonth(budgetSummary.nearestPayment.date)}
+                    </span>
                   </span>
-                </button>
-                <div className="family-widget-row__actions">
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => setView({ kind: 'FAMILY', tab: 'RELATIONSHIPS' })}
-                  >
-                    + Чек-ин
-                  </button>
-                </div>
-              </div>
-
-              <div className="family-widget-row">
+                )}
+              </button>
+              <div className="family-widget-row__actions">
                 <button
                   type="button"
-                  className="family-widget-row__open"
-                  onClick={() => setView({ kind: 'FAMILY', tab: 'CHORES' })}
+                  className="button button--small"
+                  onClick={() => openModule('family', { kind: 'FAMILY', tab: 'BUDGET' })}
                 >
-                  <span className="family-widget-row__title">Быт</span>
-                  <span className="family-widget-row__text">
-                    Дел открыто: {openChores.length} · сегодня: {choresToday.length} · покупок: {openShopping}
-                  </span>
-                  {nearestChore && (
-                    <span className="family-widget-row__sub">
-                      Ближайшее дело: {nearestChore.title}
-                      {nearestChore.due && ` · ${shortDayMonth(nearestChore.due)}`}
-                    </span>
-                  )}
+                  + Расход
                 </button>
-                <div className="family-widget-row__actions">
+                {budgetSummary.nearestPayment && (
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() => setView({ kind: 'FAMILY', tab: 'CHORES' })}
+                    onClick={() =>
+                      repository.saveBudgetItem({
+                        ...budgetSummary.nearestPayment!,
+                        actual:
+                          budgetSummary.nearestPayment!.planned > 0
+                            ? budgetSummary.nearestPayment!.planned
+                            : 1,
+                      })
+                    }
                   >
-                    + Дело
+                    Оплатить
                   </button>
-                  {nearestChore && (
-                    <button
-                      type="button"
-                      className="button button--small"
-                      onClick={() => repository.completeChore(nearestChore.id)}
-                    >
-                      Готово
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="family-widget-row">
-                <button
-                  type="button"
-                  className="family-widget-row__open"
-                  onClick={() => setView({ kind: 'FAMILY', tab: 'EVENTS' })}
-                >
-                  <span className="family-widget-row__title">События семьи</span>
-                  <span className="family-widget-row__text">
-                    {nextEvent
-                      ? `${nextEvent.title} · ${shortDayMonth(nextEvent.date)}${nextEvent.time ? ` ${nextEvent.time}` : ''}`
-                      : 'Событий не запланировано'}
-                  </span>
-                  {activeReminders.length > 0 && (
-                    <span className="family-widget-row__sub deadline--soon">
-                      Напоминание: {activeReminders[0]!.title}
-                    </span>
-                  )}
-                </button>
-                <div className="family-widget-row__actions">
-                  <button
-                    type="button"
-                    className="button button--small"
-                    onClick={() => setView({ kind: 'FAMILY', tab: 'EVENTS' })}
-                  >
-                    + Событие
-                  </button>
-                </div>
+                )}
               </div>
             </div>
-          )}
+
+            <div className="family-widget-row">
+              <button
+                type="button"
+                className="family-widget-row__open"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'HEALTH' })}
+              >
+                <span className="family-widget-row__title">Здоровье и питомцы</span>
+                <span className="family-widget-row__text">
+                  {healthOverdue > 0 ? (
+                    <span className="deadline--overdue">Просрочено: {healthOverdue}</span>
+                  ) : (
+                    'Просроченных нет'
+                  )}
+                  {nextVaccination && ` · прививка: ${shortDayMonth(nextVaccination.dueDate)}`}
+                </span>
+                {nearestHealth && (
+                  <span className="family-widget-row__sub">
+                    Ближайшее: {nearestHealth.subject} · {shortDayMonth(nearestHealth.dueDate)}
+                  </span>
+                )}
+              </button>
+              <div className="family-widget-row__actions">
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => openModule('family', { kind: 'FAMILY', tab: 'HEALTH' })}
+                >
+                  + Прививка
+                </button>
+                {nearestHealth && (
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => repository.completeHealthEvent(nearestHealth.id)}
+                  >
+                    Готово
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="family-widget-row">
+              <button
+                type="button"
+                className="family-widget-row__open"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'RELATIONSHIPS' })}
+              >
+                <span className="family-widget-row__title">Отношения</span>
+                <span className="family-widget-row__text">
+                  Пульс недели: {pulse.currentWeekMood === null ? '—' : `${formatPoints(pulse.currentWeekMood)}/5`} ·
+                  ритуалы: {pulse.ritualsDone}/5
+                </span>
+                <span className="family-widget-row__sub">
+                  {pulse.topic ? `Тема для разговора: ${pulse.topic}` : 'Тема для разговора: пока нет'}
+                </span>
+              </button>
+              <div className="family-widget-row__actions">
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => openModule('family', { kind: 'FAMILY', tab: 'RELATIONSHIPS' })}
+                >
+                  + Чек-ин
+                </button>
+              </div>
+            </div>
+
+            <div className="family-widget-row">
+              <button
+                type="button"
+                className="family-widget-row__open"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'CHORES' })}
+              >
+                <span className="family-widget-row__title">Быт</span>
+                <span className="family-widget-row__text">
+                  Дел открыто: {openChores.length} · сегодня: {choresToday.length} · покупок: {openShopping}
+                </span>
+                {nearestChore && (
+                  <span className="family-widget-row__sub">
+                    Ближайшее дело: {nearestChore.title}
+                    {nearestChore.due && ` · ${shortDayMonth(nearestChore.due)}`}
+                  </span>
+                )}
+              </button>
+              <div className="family-widget-row__actions">
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => openModule('family', { kind: 'FAMILY', tab: 'CHORES' })}
+                >
+                  + Дело
+                </button>
+                {nearestChore && (
+                  <button
+                    type="button"
+                    className="button button--small"
+                    onClick={() => repository.completeChore(nearestChore.id)}
+                  >
+                    Готово
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="family-widget-row">
+              <button
+                type="button"
+                className="family-widget-row__open"
+                onClick={() => openModule('family', { kind: 'FAMILY', tab: 'EVENTS' })}
+              >
+                <span className="family-widget-row__title">События семьи</span>
+                <span className="family-widget-row__text">
+                  {nextEvent
+                    ? `${nextEvent.title} · ${shortDayMonth(nextEvent.date)}${nextEvent.time ? ` ${nextEvent.time}` : ''}`
+                    : 'Событий не запланировано'}
+                </span>
+                {activeReminders.length > 0 && (
+                  <span className="family-widget-row__sub deadline--soon">
+                    Напоминание: {activeReminders[0]!.title}
+                  </span>
+                )}
+              </button>
+              <div className="family-widget-row__actions">
+                <button
+                  type="button"
+                  className="button button--small"
+                  onClick={() => openModule('family', { kind: 'FAMILY', tab: 'EVENTS' })}
+                >
+                  + Событие
+                </button>
+              </div>
+            </div>
+          </div>
         </section>
-      </div>
+      )}
     </div>
   )
 }

@@ -6,6 +6,7 @@ const rowButton = (page: Page, title: string) => unscheduled(page).getByRole('bu
 const selectionBar = (page: Page) => page.getByRole('region', { name: 'Выбранные задачи' })
 
 async function longPress(page: Page, locator: Locator) {
+  await locator.scrollIntoViewIfNeeded()
   const box = (await locator.boundingBox())!
   await page.mouse.move(box.x + Math.min(24, box.width / 2), box.y + Math.min(20, box.height / 2))
   await page.mouse.down()

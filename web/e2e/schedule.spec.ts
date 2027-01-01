@@ -208,10 +208,10 @@ test('задача из еженедельного расписания видн
 
   const monday = calendar.getByRole('button', { name: /^16 ноября,/ })
   await expect(monday).toHaveAccessibleName(/1 задача$/)
-  await monday.click()
-  await expect(page.getByRole('region', { name: '16 ноября, понедельник' })).toContainText('Совещание')
+  await expect(page.locator('.week-day[data-date="2026-11-16"]')).toContainText('Совещание')
 
   await page.getByRole('button', { name: 'Назад' }).click()
   await page.getByRole('button', { name: 'Вперёд' }).click()
   await expect(calendar.getByRole('button', { name: /^16 ноября,/ })).toHaveAccessibleName(/1 задача$/)
+  await expect(page.locator('.week-day[data-date="2026-11-16"]')).toContainText('Совещание')
 })

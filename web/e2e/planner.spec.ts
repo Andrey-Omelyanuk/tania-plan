@@ -17,6 +17,7 @@ test('перетаскивание карточки в сетке меняет �
   await addTask(page, { title: 'Первая', start: '09:00', minutes: 60 })
   await addTask(page, { title: 'Вторая', start: '11:00', minutes: 30 })
 
+  await card(page, 'Первая').scrollIntoViewIfNeeded()
   const box = (await card(page, 'Первая').boundingBox())!
   const x = box.x + 20
   const y = box.y + 12

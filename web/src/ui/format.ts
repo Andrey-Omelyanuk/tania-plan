@@ -74,11 +74,13 @@ export function periodLabel(date: LocalDate, period: PeriodType, today: LocalDat
       const { start, endInclusive } = Periods.range('WEEK', date)
       const s = dateParts(start)
       const e = dateParts(endInclusive)
-      if (s.year !== e.year) return `${fullDate(start)} – ${fullDate(endInclusive)}`
       const year = e.year === currentYear ? '' : ` ${e.year}`
-      return s.month === e.month
-        ? `${s.day}–${e.day} ${MONTHS_GENITIVE[e.month - 1]}${year}`
-        : `${dayMonth(start)} – ${dayMonth(endInclusive)}${year}`
+      if (s.month === e.month) {
+        return `${s.day}–${e.day} ${MONTHS_GENITIVE[e.month - 1]}${s.year === e.year ? year : ''}`
+      }
+      // A week crossing New Year stays short: years would make the label wrap on a phone.
+      if (s.year !== e.year) return `${dayMonth(start)} – ${dayMonth(endInclusive)}`
+      return `${dayMonth(start)} – ${dayMonth(endInclusive)}${year}`
     }
     case 'MONTH': {
       const { year, month } = dateParts(date)
