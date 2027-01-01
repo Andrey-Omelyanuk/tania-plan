@@ -231,13 +231,49 @@ describe('PlannerRepository', () => {
       weekCount: 1,
     }
     repo.saveWorkout(workout)
-    expect(repo.data.workouts).toEqual([workout])
+    expect(repo.data.workouts).toHaveLength(1)
+    expect(repo.data.workouts[0]).toMatchObject({
+      ...workout,
+      startDate: date,
+      startDateVersion: 2,
+    })
 
     repo.saveWorkout({ ...workout, title: 'Ноги' })
     expect(repo.data.workouts.map((item) => item.title)).toEqual(['Ноги'])
 
     repo.deleteWorkout('w')
     expect(repo.data.workouts).toEqual([])
+  })
+
+  test('дата старта тренировки привязывается к неделе заполнения, а не к дню недели', () => {
+    const friday = () => Date.UTC(2027, 0, 1, 9, 0)
+    const repo = repository(new MemoryStorage(), friday)
+    const thursdayWorkout = {
+      id: 'thu',
+      title: 'Четверг',
+      dayOfWeek: 4,
+      exercises: [
+        {
+          id: 'e',
+          name: 'Бег',
+          kind: 'STRENGTH' as const,
+          sets: 1,
+          reference: '',
+          weights: [['20']],
+          reps: [['8']],
+          marks: [],
+        },
+      ],
+      weekCount: 2,
+      startDate: '2026-12-21',
+      startDateVerified: true,
+    }
+    repo.saveWorkout(thursdayWorkout)
+
+    expect(repo.data.workouts[0]).toMatchObject({
+      startDate: '2026-12-28',
+      startDateVersion: 2,
+    })
   })
 
   test('настроение дня сохраняется и снимается', () => {

@@ -314,26 +314,37 @@ export class PlannerRepository {
     this.persist({ ...this.current, dayMoods })
   }
 
-  /** Older files had no startDate or an inferred one: pin each workout to its calendar start week once. */
+  /** Re-anchor old files once: the latest filled week belongs to the current calendar week. */
   ensureWorkoutStartDates(today: LocalDate = this.today()): void {
     let changed = false
     const workouts = this.current.workouts.map((workout) => {
-      if (workout.startDate && workout.startDateVerified) return workout
+      if (workout.startDateVersion === 2 && workout.startDate) return workout
+      if (!TrainingEngine.hasAnyData(workout)) return workout
       changed = true
       return {
         ...workout,
         startDate: TrainingEngine.inferStartDate(workout, today),
-        startDateVerified: true,
+        startDateVersion: 2,
       }
     })
     if (changed) this.persist({ ...this.current, workouts })
   }
 
   saveWorkout(workout: TrainingWorkout): void {
-    const exists = this.current.workouts.some((item) => item.id === workout.id)
+    const normalized =
+      workout.startDateVersion === 2 && workout.startDate
+        ? workout
+        : TrainingEngine.hasAnyData(workout)
+          ? {
+              ...workout,
+              startDate: TrainingEngine.inferStartDate(workout, this.today()),
+              startDateVersion: 2,
+            }
+          : workout
+    const exists = this.current.workouts.some((item) => item.id === normalized.id)
     const workouts = exists
-      ? this.current.workouts.map((item) => (item.id === workout.id ? workout : item))
-      : [...this.current.workouts, workout]
+      ? this.current.workouts.map((item) => (item.id === normalized.id ? normalized : item))
+      : [...this.current.workouts, normalized]
     this.persist({ ...this.current, workouts })
   }
 

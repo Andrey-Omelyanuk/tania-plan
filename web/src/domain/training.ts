@@ -45,6 +45,8 @@ export interface TrainingWorkout {
   readonly startDate?: LocalDate
   /** True when startDate is final (created explicitly or migrated once). */
   readonly startDateVerified?: boolean
+  /** Version 2 anchors the start week when the first real training data appears. */
+  readonly startDateVersion?: number
 }
 
 export function newTrainingExercise(id: string, sets = 3): TrainingExercise {
@@ -64,7 +66,9 @@ export function newTrainingWorkout(args: {
     dayOfWeek: args.dayOfWeek ?? 1,
     exercises: [newTrainingExercise(args.exerciseId)],
     weekCount: 1,
-    ...(args.startDate ? { startDate: args.startDate, startDateVerified: true } : {}),
+    ...(args.startDate
+      ? { startDate: args.startDate, startDateVerified: true, startDateVersion: 2 }
+      : {}),
   }
 }
 
@@ -216,6 +220,13 @@ export const TrainingEngine = {
    * Start week for files saved before startDate existed. A filled recent week is treated as
    * the current calendar week if its weekday has already passed, otherwise as last week.
    */
+  hasAnyData(workout: TrainingWorkout): boolean {
+    for (let index = 0; index < Math.max(workout.weekCount, 1); index += 1) {
+      if (weekCells(workout, index).done > 0) return true
+    }
+    return false
+  },
+
   inferStartDate(workout: TrainingWorkout, today: LocalDate): LocalDate {
     const currentWeekStart = Periods.range('WEEK', today).start
     let lastFilledIndex = -1
@@ -229,9 +240,9 @@ export const TrainingEngine = {
     // calendar start: prefer the latest week with real training data.
     const referenceIndex = lastFilledIndex >= 0 ? lastFilledIndex : lastAnyIndex
     if (referenceIndex < 0) return currentWeekStart
-    const weeksBack =
-      referenceIndex + (isoDayOfWeek(today) < workout.dayOfWeek ? 1 : 0)
-    return plusDays(currentWeekStart, -weeksBack * 7)
+    // The latest filled week is the current calendar week. Do not guess from the weekday:
+    // a workout for Thursday can be filled earlier in the same week.
+    return plusDays(currentWeekStart, -referenceIndex * 7)
   },
 
   /**
@@ -241,7 +252,10 @@ export const TrainingEngine = {
    */
   progress(workout: TrainingWorkout, today: LocalDate): TrainingProgress {
     const todayWeekStart = Periods.range('WEEK', today).start
-    const storedStart = workout.startDate ?? TrainingEngine.inferStartDate(workout, today)
+    const storedStart =
+      workout.startDateVersion === 2 && workout.startDate
+        ? workout.startDate
+        : TrainingEngine.inferStartDate(workout, today)
     const startWeek = Periods.range('WEEK', storedStart).start
     const calendarIndex = Math.max(0, Math.floor(daysBetween(startWeek, todayWeekStart) / 7))
     const totalWeeks = Math.max(workout.weekCount, calendarIndex + 1)

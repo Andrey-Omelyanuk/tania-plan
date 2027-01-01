@@ -10,7 +10,6 @@ import {
   TRAINING_DAYS,
   TRAINING_EXERCISE_KINDS,
   TRAINING_KIND_LABEL,
-  Periods,
   TrainingEngine,
   dateOf,
   isoDayOfWeek,
@@ -88,7 +87,6 @@ export function TrainingScreen({
         exerciseId: newId(),
         number: nextNumber,
         dayOfWeek,
-        startDate: Periods.range('WEEK', today).start,
       }),
     )
   }

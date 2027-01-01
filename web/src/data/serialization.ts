@@ -212,6 +212,7 @@ function readWorkout(value: unknown): TrainingWorkout | null {
   const day = int(value.dayOfWeek)
   const weeks = int(value.weekCount)
   const startDate = parseLocalDate(str(value.startDate))
+  const startDateVersion = int(value.startDateVersion)
   return {
     id: value.id,
     title: typeof value.title === 'string' ? value.title : 'Тренировка',
@@ -220,6 +221,7 @@ function readWorkout(value: unknown): TrainingWorkout | null {
     weekCount: weeks !== null && weeks >= 1 ? weeks : 1,
     ...(startDate ? { startDate } : {}),
     ...(startDate && value.startDateVerified === true ? { startDateVerified: true } : {}),
+    ...(startDateVersion !== null ? { startDateVersion } : {}),
   }
 }
 

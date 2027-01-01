@@ -163,6 +163,7 @@ describe('TrainingEngine', () => {
       dayOfWeek: 3,
       weekCount: 2,
       startDate: localDate(2026, 12, 28),
+      startDateVersion: 2,
     }
     expect(TrainingEngine.progress(workout, localDate(2027, 1, 4))).toMatchObject({
       currentWeek: 2,
@@ -171,6 +172,45 @@ describe('TrainingEngine', () => {
     expect(TrainingEngine.inferStartDate(workout, localDate(2026, 12, 30))).toBe(
       localDate(2026, 12, 28),
     )
+  })
+
+  test('вчерашняя тренировка четверга с данными в пятницу показывает выполнено', () => {
+    const thursday = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ]),
+      dayOfWeek: 4,
+      weekCount: 2,
+      startDate: localDate(2026, 12, 28),
+      startDateVersion: 2,
+    }
+    expect(TrainingEngine.progress(thursday, localDate(2027, 1, 1))).toMatchObject({
+      currentWeek: 1,
+      status: 'DONE',
+    })
+  })
+
+  test('старая дата старта без версии не сдвигает заполненную неделю на прошлую', () => {
+    const thursday = {
+      ...workoutWith([
+        {
+          ...newTrainingExercise('e1', 1),
+          weights: [['20']],
+          reps: [['8']],
+        },
+      ]),
+      dayOfWeek: 4,
+      weekCount: 2,
+      startDate: localDate(2026, 12, 21),
+    }
+    expect(TrainingEngine.progress(thursday, localDate(2027, 1, 1))).toMatchObject({
+      currentWeek: 1,
+      status: 'DONE',
+    })
   })
 
   test('заполненная тренировка остаётся выполненной до конца календарной недели', () => {
@@ -185,6 +225,7 @@ describe('TrainingEngine', () => {
       dayOfWeek: 3,
       weekCount: 2,
       startDate: localDate(2026, 12, 28),
+      startDateVersion: 2,
     }
     // 30 December is still the calendar week of 28 December.
     expect(TrainingEngine.progress(wednesday, localDate(2026, 12, 30))).toMatchObject({
@@ -207,6 +248,7 @@ describe('TrainingEngine', () => {
       dayOfWeek: 3,
       weekCount: 2,
       startDate: localDate(2026, 12, 28),
+      startDateVersion: 2,
     }
     // Monday 4 January 2027 starts a new calendar week: week 2 is empty and planned.
     expect(TrainingEngine.progress(wednesday, localDate(2027, 1, 4))).toMatchObject({
