@@ -11,7 +11,11 @@ export async function openApp(page: Page, time: Date = MORNING) {
 
 /** Type a title into the quick-add field and press Enter. */
 export async function quickAdd(page: Page, title: string) {
-  const input = page.getByLabel('Новая задача')
+  let input = page.getByLabel('Новая задача', { exact: true })
+  if ((await input.count()) === 0) {
+    await page.locator('#day-add-toggle').click()
+    input = page.getByLabel('Новая задача', { exact: true })
+  }
   await input.fill(title)
   await input.press('Enter')
   await expect(input).toHaveValue('')
@@ -122,6 +126,20 @@ export async function waitForSaved(page: Page, fragment: string) {
     .toBe(true)
 }
 
+export async function openPeriods(
+  page: Page,
+  horizon: 'День' | 'Неделя' | 'Месяц' | 'Год' = 'Неделя',
+) {
+  await openTab(page, 'День')
+  const strip = page.getByRole('radiogroup', { name: 'Горизонт' })
+  const radio = strip.getByRole('radio', { name: horizon, exact: true })
+  const panel = page.locator('.periods-panel')
+  const isOpen = (await panel.count()) > 0
+  const isActive = (await radio.getAttribute('aria-checked')) === 'true'
+  if (!isOpen || !isActive) await radio.click()
+  await expect(panel).toBeVisible()
+}
+
 export async function openMode(
   page: Page,
   section: 'Дневник прогресса' | 'Тренинг' | 'Семья' | 'Статистика' = 'Дневник прогресса',
@@ -132,4 +150,23 @@ export async function openMode(
 
 function escapeRegExp(text: string): string {
   return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+}
+
+
+/** Swipe across the app header using real touch events, like a finger on a phone. */
+export async function swipeTabs(page: Page, direction: 'left' | 'right') {
+  const width = page.viewportSize()?.width ?? 412
+  const y = 22
+  const fromX = direction === 'left' ? width * 0.72 : width * 0.28
+  const toX = direction === 'left' ? width * 0.28 : width * 0.72
+  const middleX = (fromX + toX) / 2
+  const client = await page.context().newCDPSession(page)
+  await client.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: fromX, y }] })
+  await client.send('Input.dispatchTouchEvent', {
+    type: 'touchMove',
+    touchPoints: [{ x: middleX, y }],
+  })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: toX, y }] })
+  await client.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+  await client.detach()
 }

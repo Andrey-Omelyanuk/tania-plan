@@ -26,7 +26,7 @@ test('приложение не обращается ни к каким адре
 
   await openApp(page)
   await addTask(page, { title: 'Проверка сети', start: '09:00', minutes: 30 })
-  for (const tab of ['Обзор', 'Периоды', 'Прогресс', 'День']) {
+  for (const tab of ['Обзор', 'Прогресс', 'День']) {
     await page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name: tab, exact: true }).click()
   }
   await openTab(page, 'Шаблоны')

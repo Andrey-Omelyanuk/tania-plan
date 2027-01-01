@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useRef, useState, type ComponentType, type TouchEvent as ReactTouchEvent } from 'react'
 import { MINUTES_PER_DAY, Periods, dateOf, makeTask, minuteOfDayAt, type Horizon, type LocalDate, type PeriodType, type TrainingWorkout } from '../domain'
 import { InvalidDataError } from '../data/serialization'
 import { newId } from '../data/ids'
@@ -6,7 +6,7 @@ import { Sheet, Toast } from './components'
 import { ConfirmDialog } from './dialogs/ConfirmDialog'
 import { ManualTimeDialog, TemplateNameDialog } from './dialogs/SmallDialogs'
 import { TaskDetailSheet } from './dialogs/TaskDetailSheet'
-import { DayIcon, ModeIcon, OverviewIcon, PeriodsIcon, SettingsIcon, TemplatesIcon } from './icons'
+import { DayIcon, ModeIcon, OverviewIcon, SettingsIcon, TemplatesIcon } from './icons'
 import { timeZone, useNow, usePlannerData, useRepository } from './PlannerContext'
 import { DashboardScreen } from './screens/DashboardScreen'
 import { DayScreen } from './screens/DayScreen'
@@ -15,14 +15,15 @@ import { SettingsScreen } from './screens/SettingsScreen'
 import { StatsScreen } from './screens/StatsScreen'
 import { TemplatesScreen } from './screens/TemplatesScreen'
 
-type Tab = 'DAY' | 'OVERVIEW' | 'PERIODS' | 'PROGRESS' | 'TEMPLATES' | 'SETTINGS'
+type Tab = 'DAY' | 'OVERVIEW' | 'PROGRESS' | 'TEMPLATES' | 'SETTINGS'
 
 const TABS: ReadonlyArray<readonly [Tab, string, ComponentType<{ size?: number }>]> = [
   ['DAY', 'День', DayIcon],
   ['OVERVIEW', 'Обзор', OverviewIcon],
-  ['PERIODS', 'Периоды', PeriodsIcon],
   ['PROGRESS', 'Прогресс', ModeIcon],
 ]
+
+const MAIN_TABS: readonly Tab[] = ['DAY', 'OVERVIEW', 'PROGRESS']
 
 export function App() {
   const repository = useRepository()
@@ -34,6 +35,7 @@ export function App() {
   const [menuOpen, setMenuOpen] = useState(false)
   const [date, setDate] = useState<LocalDate>(today)
   const [periodHorizon, setPeriodHorizon] = useState<Horizon>('WEEK')
+  const [periodsOpen, setPeriodsOpen] = useState(false)
   const [statsPeriod, setStatsPeriod] = useState<PeriodType>('WEEK')
   const [detailTaskId, setDetailTaskId] = useState<string | null>(null)
   const [manualTaskIds, setManualTaskIds] = useState<string[]>([])
@@ -44,6 +46,7 @@ export function App() {
   const [pendingImport, setPendingImport] = useState<string | null>(null)
   const [toast, setToast] = useState<string | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
+  const swipeStart = useRef<{ x: number; y: number; id: number } | null>(null)
 
   const notify = useCallback((message: string) => {
     window.clearTimeout(toastTimer.current)
@@ -60,13 +63,14 @@ export function App() {
 
   // Recurring tasks also appear when browsing future days and periods.
   useEffect(() => {
-    if (tab === 'DAY') {
-      repository.generateSchedulesForRange(date, date, today)
-    } else if (tab === 'PERIODS') {
+    if (tab !== 'DAY') return
+    if (periodsOpen) {
       const range = Periods.range(periodHorizon, date)
       repository.generateSchedulesForRange(range.start, range.endInclusive, today)
+    } else {
+      repository.generateSchedulesForRange(date, date, today)
     }
-  }, [repository, tab, date, periodHorizon, today])
+  }, [repository, tab, periodsOpen, date, periodHorizon, today])
 
   useTheme(data.settings.themeMode)
 
@@ -160,12 +164,55 @@ export function App() {
     window.setTimeout(() => URL.revokeObjectURL(url), 10_000)
   }
 
+  const handleTouchStart = (event: ReactTouchEvent<HTMLDivElement>) => {
+    if (event.touches.length !== 1) {
+      swipeStart.current = null
+      return
+    }
+    const target = event.target as Element | null
+    if (
+      target?.closest(
+        'input, textarea, select, .htimeline, .card, .clock__arc, .tabbar, .selection-bar, [role="dialog"]',
+      )
+    ) {
+      swipeStart.current = null
+      return
+    }
+    const touch = event.touches[0]
+    if (!touch) return
+    swipeStart.current = { x: touch.clientX, y: touch.clientY, id: touch.identifier }
+  }
+
+  const handleTouchEnd = (event: ReactTouchEvent<HTMLDivElement>) => {
+    const start = swipeStart.current
+    swipeStart.current = null
+    if (!start) return
+    const touch = Array.from(event.changedTouches).find((item) => item.identifier === start.id)
+    if (!touch) return
+    const dx = touch.clientX - start.x
+    const dy = touch.clientY - start.y
+    if (Math.abs(dx) < 60 || Math.abs(dy) > 70 || Math.abs(dy) > Math.abs(dx) * 0.8) return
+    const index = MAIN_TABS.indexOf(tab)
+    if (index === -1) return
+    const next = dx < 0 ? index + 1 : index - 1
+    const nextTab = MAIN_TABS[next]
+    if (!nextTab) return
+    setTab(nextTab)
+  }
+
   const detailTask = detailTaskId ? data.tasks.find((t) => t.id === detailTaskId) ?? null : null
   const manualTask = manualTaskIds[0] ? data.tasks.find((t) => t.id === manualTaskIds[0]) ?? null : null
   const templateTask = templateTaskId ? data.tasks.find((t) => t.id === templateTaskId) ?? null : null
 
   return (
-    <div className="app">
+    <div
+      className="app"
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
+      onTouchCancel={() => {
+        swipeStart.current = null
+      }}
+    >
       <header className="appbar">
         <span className="appbar__brand">Планировщик</span>
         <button
@@ -197,32 +244,43 @@ export function App() {
             onStartTracking={(id) => repository.startTracking(id)}
             onStopTracking={(id) => repository.stopTracking(id)}
             onMoveTask={(id, start) => repository.moveTask(id, start)}
+            periodHorizon={periodHorizon}
+            onPeriodHorizonChange={setPeriodHorizon}
+            periodsOpen={periodsOpen}
+            onPeriodsOpenChange={setPeriodsOpen}
+            periodsContent={
+              <PeriodsScreen
+                date={date}
+                today={today}
+                data={data}
+                horizon={periodHorizon}
+                onAddTask={(title, targetDate) =>
+                  addQuickTask(title, targetDate ? 'DAY' : periodHorizon, targetDate ?? date)
+                }
+                onOpenDay={(targetDate) => {
+                  setDate(targetDate)
+                  setPeriodsOpen(false)
+                  setTab('DAY')
+                }}
+                onDateChange={setDate}
+                onTaskClick={setDetailTaskId}
+                onCompleteTask={(id) => completeTasks([id])}
+                onMarkNotDone={markNotDone}
+                onDeleteTask={setTaskToDelete}
+                onCompleteTasks={completeTasks}
+                onMoveTasks={moveTasks}
+                onMergeTasks={mergeTasks}
+                onSetDayMood={(moodDate, mood) => repository.setDayMood(moodDate, mood)}
+              />
+            }
           />
         )}
-        {tab === 'OVERVIEW' && <DashboardScreen onOpenDay={() => setTab('DAY')} />}
-        {tab === 'PERIODS' && (
-          <PeriodsScreen
-            date={date}
-            today={today}
-            data={data}
-            horizon={periodHorizon}
-            onHorizonChange={setPeriodHorizon}
-            onAddTask={(title, targetDate) =>
-              addQuickTask(title, targetDate ? 'DAY' : periodHorizon, targetDate ?? date)
-            }
-            onOpenDay={(targetDate) => {
-              setDate(targetDate)
+        {tab === 'OVERVIEW' && (
+          <DashboardScreen
+            onOpenDay={() => {
+              setPeriodsOpen(false)
               setTab('DAY')
             }}
-            onDateChange={setDate}
-            onTaskClick={setDetailTaskId}
-            onCompleteTask={(id) => completeTasks([id])}
-            onMarkNotDone={markNotDone}
-            onDeleteTask={setTaskToDelete}
-            onCompleteTasks={completeTasks}
-            onMoveTasks={moveTasks}
-            onMergeTasks={mergeTasks}
-            onSetDayMood={(moodDate, mood) => repository.setDayMood(moodDate, mood)}
           />
         )}
         {tab === 'TEMPLATES' && (
@@ -255,7 +313,10 @@ export function App() {
               )
             }}
             onDeleteSchedule={setScheduleToDelete}
-            onOpenDay={() => setTab('DAY')}
+            onOpenDay={() => {
+              setPeriodsOpen(false)
+              setTab('DAY')
+            }}
           />
         )}
         {tab === 'PROGRESS' && (
@@ -298,7 +359,10 @@ export function App() {
             key={value}
             className={tab === value ? 'tabbar__item is-active' : 'tabbar__item'}
             aria-current={tab === value ? 'page' : undefined}
-            onClick={() => setTab(value)}
+            onClick={() => {
+              if (value === 'DAY' && tab === 'DAY') setPeriodsOpen(false)
+              setTab(value)
+            }}
           >
             <span className="tabbar__icon">
               <Icon size={22} />

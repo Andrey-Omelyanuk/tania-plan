@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { addTask, card, openApp, openTab, openUnscheduledTask, quickAdd } from './helpers'
+import { addTask, card, openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
 
 test('в открытой задаче поля названия, важности, горизонта и срока видны сразу', async ({ page }) => {
   await openApp(page)
@@ -35,8 +35,7 @@ test('изменение полей задачи сохраняется кноп
 
   await expect(page.getByRole('status')).toHaveText('Задача сохранена')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await openPeriods(page, 'Неделя')
   const row = page.getByRole('region', { name: 'Задачи недели' }).locator('.task-row')
   await expect(row).toContainText('Отчёт')
   await expect(row).toContainText('Неделя')

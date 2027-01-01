@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openTab, waitForSaved } from './helpers'
+import { openApp, openPeriods, waitForSaved } from './helpers'
 
 async function openMonth(page: Page) {
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Месяц', exact: true }).click()
+  await openPeriods(page, 'Месяц')
 }
 
 const month = (page: Page) => page.getByRole('group', { name: 'Календарь месяца' })

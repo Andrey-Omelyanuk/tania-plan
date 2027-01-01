@@ -186,7 +186,7 @@ export function ClockView({
             <button
               type="button"
               className="button button--small"
-              onClick={() => document.getElementById('day-quick-add')?.focus()}
+              onClick={() => document.getElementById('day-add-toggle')?.click()}
             >
               Добавить задачу
             </button>

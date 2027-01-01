@@ -4,7 +4,6 @@ import {
   DAY_MOOD_EMOJI,
   DAY_MOOD_LABEL,
   DayTiles,
-  HORIZONS,
   PeriodCalendar,
   Periods,
   PointsEngine,
@@ -21,7 +20,7 @@ import {
   type Task,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, EmptyState, QuickAdd, Segmented, TaskRow, type EmptyAction } from '../components'
+import { DateNav, EmptyState, QuickAdd, TaskRow, type EmptyAction } from '../components'
 import { Check, Close, Play } from '../icons'
 import { MoveTasksDialog, SelectionBar, useTaskSelection } from '../selection'
 import {
@@ -51,7 +50,6 @@ export function PeriodsScreen({
   today,
   data,
   horizon,
-  onHorizonChange,
   onAddTask,
   onOpenDay,
   onDateChange,
@@ -68,7 +66,6 @@ export function PeriodsScreen({
   today: LocalDate
   data: PlannerData
   horizon: Horizon
-  onHorizonChange: (horizon: Horizon) => void
   onAddTask: (title: string, targetDate?: LocalDate) => void
   onOpenDay?: (date: LocalDate) => void
   onDateChange: (date: LocalDate) => void
@@ -183,17 +180,8 @@ export function PeriodsScreen({
   const cellProps = { today, selected, onToggle: toggle, countOf, moodOf }
 
   return (
-    <div className={taskSelection.active ? 'screen screen--selecting' : 'screen'}>
-      <header className="screen__header">
-        <Segmented
-          label="Горизонт"
-          options={HORIZONS.map((h) => [h, HORIZON_LABEL[h]] as const)}
-          value={horizon}
-          onChange={(next) => {
-            setSelection(null)
-            onHorizonChange(next)
-          }}
-        />
+    <div className={taskSelection.active ? 'periods-panel is-selecting' : 'periods-panel'}>
+      <header className="periods-panel__header">
         <DateNav
           label={periodLabel(date, period, today)}
           onPrevious={() => goTo(shiftDate(date, period, -1))}

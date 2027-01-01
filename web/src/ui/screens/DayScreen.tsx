@@ -1,7 +1,8 @@
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react'
+import { useEffect, useMemo, useRef, useState, type ComponentType, type FormEvent, type ReactNode } from 'react'
 import {
   DayScheduleSettings,
   DayTimeline,
+  HORIZONS,
   Periods,
   PointsEngine,
   ProgressCalculator,
@@ -11,16 +12,17 @@ import {
   isScheduled,
   plusDays,
   type DayView,
+  type Horizon,
   type LocalDate,
   type Task,
   type TrackingSession,
 } from '../../domain'
 import type { PlannerData } from '../../data/plannerData'
-import { DateNav, QuickAdd, TaskRow } from '../components'
+import { DateNav, Segmented, TaskRow } from '../components'
 import { ClockView } from '../day/ClockView'
 import { Timeline, type TimelineActions } from '../day/Timeline'
-import { periodLabel, relativeDayName } from '../format'
-import { Clock, ViewHorizontal, ViewVertical } from '../icons'
+import { HORIZON_LABEL, periodLabel, relativeDayName } from '../format'
+import { Check, Clock, Plus, ViewHorizontal, ViewVertical } from '../icons'
 import { timeZone } from '../PlannerContext'
 import { MoveTasksDialog, SelectionBar, useTaskSelection } from '../selection'
 
@@ -47,6 +49,11 @@ export function DayScreen({
   onStartTracking,
   onStopTracking,
   onMoveTask,
+  periodHorizon,
+  onPeriodHorizonChange,
+  periodsOpen,
+  onPeriodsOpenChange,
+  periodsContent,
 }: {
   date: LocalDate
   data: PlannerData
@@ -64,10 +71,17 @@ export function DayScreen({
   onStartTracking: (taskId: string) => void
   onStopTracking: (sessionId: string) => void
   onMoveTask: (taskId: string, startMinute: number) => void
+  periodHorizon: Horizon
+  onPeriodHorizonChange: (horizon: Horizon) => void
+  periodsOpen: boolean
+  onPeriodsOpenChange: (open: boolean) => void
+  periodsContent: ReactNode
 }) {
   const today = dateOf(now, timeZone)
   const [moving, setMoving] = useState(false)
-  const selection = useTaskSelection(date)
+  const [quickAddOpen, setQuickAddOpen] = useState(false)
+  const rootRef = useRef<HTMLDivElement>(null)
+  const selection = useTaskSelection(`${date}:${periodsOpen ? 'periods' : 'day'}`)
   const view = data.settings.dayView
   const previousView = useRef(view)
 
@@ -78,6 +92,12 @@ export function DayScreen({
     previousView.current = view
     document.querySelector('.screen')?.scrollTo({ top: 0 })
   }, [view])
+  useEffect(() => {
+    if (!periodsOpen) return
+    setQuickAddOpen(false)
+    rootRef.current?.scrollTo({ top: 0 })
+  }, [periodsOpen])
+
   const wake = DayScheduleSettings.wakeMinute(date, data.settings, data.dayOverrides)
   const sleep = DayScheduleSettings.sleepMinute(date, data.settings, data.dayOverrides)
   const timeline = useMemo(
@@ -132,45 +152,79 @@ export function DayScreen({
   const isToday = date === today
 
   return (
-    <div className={selection.active ? 'screen screen--day screen--selecting' : 'screen screen--day'}>
-      <header className="screen__header">
-        <DateNav
-          label={periodLabel(date, 'DAY', today)}
-          hint={relativeDayName(date, today)}
-          onPrevious={() => onDateChange(plusDays(date, -1))}
-          onNext={() => onDateChange(plusDays(date, 1))}
-          onLabelClick={isToday ? undefined : () => onDateChange(today)}
-        />
-        <div className="day-subheader">
-          <div className="screen__subtitle">
-            Бодрствование {formatMinuteOfDay(wake)}–{formatMinuteOfDay(sleep)}
-          </div>
-          <div className="segmented segmented--icons" role="radiogroup" aria-label="Вид дня">
-            {DAY_VIEW_OPTIONS.map(({ view: option, label, Icon }) => (
-              <button
-                key={option}
-                type="button"
-                role="radio"
-                aria-checked={option === view}
-                aria-label={label}
-                title={label}
-                className={option === view ? 'segmented__item is-active' : 'segmented__item'}
-                onClick={() => onDayViewChange(option)}
-              >
-                <Icon size={18} />
-              </button>
-            ))}
-          </div>
+    <div
+      ref={rootRef}
+      className={
+        selection.active && !periodsOpen ? 'screen screen--day screen--selecting' : 'screen screen--day'
+      }
+    >
+      <div className="day-top">
+        <div className="day-strip">
+          <Segmented
+            label="Горизонт"
+            options={HORIZONS.map((horizon) => [horizon, HORIZON_LABEL[horizon]] as const)}
+            value={periodHorizon}
+            onChange={(next) => {
+              if (periodsOpen && next === periodHorizon) {
+                onPeriodsOpenChange(false)
+                return
+              }
+              if (next !== periodHorizon) onPeriodHorizonChange(next)
+              if (!periodsOpen) onPeriodsOpenChange(true)
+            }}
+          />
         </div>
-        <QuickAdd
-          label="Новая задача"
-          placeholder="Новая задача на сегодня"
-          submitLabel="Добавить задачу"
-          inputId="day-quick-add"
-          onAdd={onAddTask}
-        />
-      </header>
+        {!periodsOpen && (
+          <header className="day-header">
+            <DateNav
+              label={periodLabel(date, 'DAY', today)}
+              hint={relativeDayName(date, today)}
+              onPrevious={() => onDateChange(plusDays(date, -1))}
+              onNext={() => onDateChange(plusDays(date, 1))}
+              onLabelClick={isToday ? undefined : () => onDateChange(today)}
+            />
+            <div className="day-subheader">
+              <div className="screen__subtitle">
+                Бодрствование {formatMinuteOfDay(wake)}–{formatMinuteOfDay(sleep)}
+              </div>
+              <div className="day-tools">
+                <div className="segmented segmented--icons" role="radiogroup" aria-label="Вид дня">
+                  {DAY_VIEW_OPTIONS.map(({ view: option, label, Icon }) => (
+                    <button
+                      key={option}
+                      type="button"
+                      role="radio"
+                      aria-checked={option === view}
+                      aria-label={label}
+                      title={label}
+                      className={option === view ? 'segmented__item is-active' : 'segmented__item'}
+                      onClick={() => onDayViewChange(option)}
+                    >
+                      <Icon size={18} />
+                    </button>
+                  ))}
+                </div>
+                <button
+                  id="day-add-toggle"
+                  type="button"
+                  className="button button--primary day-add-toggle"
+                  aria-label={quickAddOpen ? 'Скрыть ввод задачи' : 'Добавить задачу'}
+                  aria-expanded={quickAddOpen}
+                  onClick={() => setQuickAddOpen((open) => !open)}
+                >
+                  <Plus size={18} />
+                </button>
+              </div>
+            </div>
+            {quickAddOpen && <DayQuickAdd onAdd={onAddTask} />}
+          </header>
+        )}
+      </div>
 
+      {periodsOpen ? (
+        <div className="day-periods">{periodsContent}</div>
+      ) : (
+        <>
       {view === 'CLOCK' ? (
         <ClockView
           timeline={timeline}
@@ -241,6 +295,49 @@ export function DayScreen({
           }}
         />
       )}
+        </>
+      )}
     </div>
+  )
+}
+
+function DayQuickAdd({ onAdd }: { onAdd: (title: string) => void }) {
+  const [title, setTitle] = useState('')
+  const inputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    inputRef.current?.focus()
+  }, [])
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault()
+    const trimmed = title.trim()
+    if (!trimmed) return
+    onAdd(trimmed)
+    setTitle('')
+    inputRef.current?.focus()
+  }
+
+  return (
+    <form className="quick-add day-quick-add" onSubmit={submit}>
+      <input
+        ref={inputRef}
+        id="day-quick-add"
+        className="input quick-add__input"
+        value={title}
+        placeholder="Новая задача на сегодня"
+        aria-label="Новая задача"
+        enterKeyHint="done"
+        onChange={(event) => setTitle(event.target.value)}
+      />
+      <button
+        type="submit"
+        className="button button--primary quick-add__button"
+        aria-label="Добавить задачу"
+        disabled={!title.trim()}
+      >
+        <Check size={17} />
+      </button>
+    </form>
   )
 }

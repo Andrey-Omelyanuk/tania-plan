@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { openApp, openTab, openUnscheduledTask, quickAdd } from './helpers'
+import { openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
 
 const unscheduled = (page: Page) => page.getByRole('region', { name: 'Задачи дня без времени' })
 
@@ -93,8 +93,7 @@ test('«Удалить» в списке спрашивает подтвержд
 
 test('быстрые действия есть и в списках «Периодов»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await openPeriods(page, 'Неделя')
   await quickAdd(page, 'Отчёт')
 
   const list = page.getByRole('region', { name: 'Задачи недели' })

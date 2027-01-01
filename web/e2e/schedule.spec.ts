@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { card, openApp, openTab, waitForSaved } from './helpers'
+import { card, openApp, openPeriods, openTab, waitForSaved } from './helpers'
 
 const unscheduled = (page: Page) => page.getByRole('region', { name: 'Задачи дня без времени' })
 
@@ -202,7 +202,7 @@ test('задача из еженедельного расписания видн
     await dialog.getByRole('radiogroup', { name: 'Повторение' }).getByRole('radio', { name: 'Еженедельно', exact: true }).click()
   })
 
-  await openTab(page, 'Периоды')
+  await openPeriods(page, 'Неделя')
   const calendar = page.getByRole('group', { name: 'Календарь недели' })
   await page.getByRole('button', { name: 'Вперёд' }).click()
 

@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, card, openApp, openMode, openTab, openUnscheduledTask, quickAdd } from './helpers'
+import { addTask, card, openApp, openMode, openPeriods, openTab, openUnscheduledTask, quickAdd } from './helpers'
 
 async function openFamily(page: Page, tab: 'Бюджет' | 'Здоровье и питомцы' | 'Отношения' | 'Быт' | 'События') {
   await openTab(page, 'Обзор')
@@ -59,28 +59,28 @@ test('карточка задачи показывает человекочит�
 
 test('на «Периодах» подсказка добавления зависит от горизонта, а в пустом состоянии есть CTA', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Периоды')
+  await openPeriods(page, 'Неделя')
 
-  await expect(page.getByLabel('Новая задача')).toHaveAttribute('placeholder', 'Новая задача на неделю')
+  await expect(page.getByLabel('Новая задача', { exact: true })).toHaveAttribute('placeholder', 'Новая задача на неделю')
   await expect(page.getByRole('button', { name: 'Добавить задачу на неделю' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Добавить задачу на неделю' }).click()
-  await expect(page.getByLabel('Новая задача')).toBeFocused()
+  await expect(page.getByLabel('Новая задача', { exact: true })).toBeFocused()
 
   const horizons = page.getByRole('radiogroup', { name: 'Горизонт' })
   await horizons.getByRole('radio', { name: 'Месяц', exact: true }).click()
-  await expect(page.getByLabel('Новая задача')).toHaveAttribute('placeholder', 'Новая задача на месяц')
+  await expect(page.getByLabel('Новая задача', { exact: true })).toHaveAttribute('placeholder', 'Новая задача на месяц')
   await horizons.getByRole('radio', { name: 'Год', exact: true }).click()
-  await expect(page.getByLabel('Новая задача')).toHaveAttribute('placeholder', 'Новая задача на год')
+  await expect(page.getByLabel('Новая задача', { exact: true })).toHaveAttribute('placeholder', 'Новая задача на год')
   await horizons.getByRole('radio', { name: 'День', exact: true }).click()
-  await expect(page.getByLabel('Новая задача')).toHaveAttribute('placeholder', 'Новая задача на день')
+  await expect(page.getByLabel('Новая задача', { exact: true })).toHaveAttribute('placeholder', 'Новая задача на день')
   await expect(page.getByRole('button', { name: 'Добавить задачу на день' })).toBeVisible()
 })
 
 test('хвосты с прошлой недели переносятся в пустую неделю', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Хвост', horizon: 'Неделя', due: '2026-11-06' })
-  await openTab(page, 'Периоды')
+  await openPeriods(page, 'Неделя')
   await expect(page.getByText('Задач на этот период нет')).toBeVisible()
   const list = page.getByRole('region', { name: 'Задачи недели' })
   await expect(list).not.toContainText('Хвост')
@@ -91,20 +91,20 @@ test('хвосты с прошлой недели переносятся в пу
 
 test('кнопка переноса хвостов с прошлой недели видна только когда хвосты есть', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Периоды')
+  await openPeriods(page, 'Неделя')
   await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toHaveCount(0)
 
-  await openTab(page, 'День')
+  const activeStrip = page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true })
+  await activeStrip.click()
   await addTask(page, { title: 'Хвост', horizon: 'Неделя', due: '2026-11-06' })
-  await openTab(page, 'Периоды')
+  await openPeriods(page, 'Неделя')
   await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toBeVisible()
 })
 
 test('под датой в неделе подписано количество задач и есть тултип', async ({ page }) => {
   await openApp(page)
   await addTask(page, { title: 'Позвонить', due: '2026-11-11' })
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await openPeriods(page, 'Неделя')
 
   const wednesday = page
     .getByRole('group', { name: 'Календарь недели' })

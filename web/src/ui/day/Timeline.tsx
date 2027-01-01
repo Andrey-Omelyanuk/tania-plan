@@ -105,7 +105,8 @@ export function Timeline({
       <button
         type="button"
         className="button button--small"
-        onClick={() => document.getElementById('day-quick-add')?.focus()}
+        aria-label="Добавить задачу в день"
+        onClick={() => document.getElementById('day-add-toggle')?.click()}
       >
         Добавить задачу
       </button>

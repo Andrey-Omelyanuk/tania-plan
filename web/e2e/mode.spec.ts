@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test'
-import { openApp, openTab } from './helpers'
+import { openApp, openTab, swipeTabs } from './helpers'
 
 test('вкладка прогресса внизу называется «Прогресс», а шаблоны и настройки лежат в меню', async ({ page }) => {
   await openApp(page)
@@ -9,7 +9,8 @@ test('вкладка прогресса внизу называется «Про
   await expect(nav.getByRole('button', { name: 'Режим', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('button', { name: 'Шаблоны', exact: true })).toHaveCount(0)
   await expect(nav.getByRole('button', { name: 'Настройки', exact: true })).toHaveCount(0)
-  await expect(nav.getByRole('button')).toHaveCount(4)
+  await expect(nav.getByRole('button', { name: 'Периоды', exact: true })).toHaveCount(0)
+  await expect(nav.getByRole('button')).toHaveCount(3)
 
   await page.getByRole('button', { name: 'Меню', exact: true }).click()
   const menu = page.getByRole('dialog', { name: 'Меню' })
@@ -76,4 +77,43 @@ test('пояснение показателей в статистике спря
   await expect(explainer).toContainText('Факт')
   await expect(explainer).toContainText('×2')
   await expect(explainer).toContainText('×0,5')
+})
+
+test('свайпом в сторону меняются основные вкладки', async ({ page }) => {
+  await openApp(page)
+  const nav = page.getByRole('navigation', { name: 'Разделы' })
+  const current = (name: string) => nav.getByRole('button', { name, exact: true })
+
+  await expect(current('День')).toHaveAttribute('aria-current', 'page')
+  await swipeTabs(page, 'left')
+  await expect(current('Обзор')).toHaveAttribute('aria-current', 'page')
+  await swipeTabs(page, 'left')
+  await expect(current('Прогресс')).toHaveAttribute('aria-current', 'page')
+  await swipeTabs(page, 'right')
+  await expect(current('Обзор')).toHaveAttribute('aria-current', 'page')
+  await swipeTabs(page, 'right')
+  await expect(current('День')).toHaveAttribute('aria-current', 'page')
+})
+
+test('на вкладке «День» полоса периодов свёрнута и разворачивается по нажатию', async ({ page }) => {
+  await openApp(page)
+  const horizon = page.getByRole('radiogroup', { name: 'Горизонт' })
+  const panel = page.locator('.periods-panel')
+
+  await expect(horizon).toBeVisible()
+  await expect(horizon.getByRole('radio')).toHaveText(['День', 'Неделя', 'Месяц', 'Год'])
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByRole('group', { name: 'Календарь недели' })).toHaveCount(0)
+
+  await horizon.getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await expect(panel).toBeVisible()
+  await expect(page.getByRole('group', { name: 'Календарь недели' })).toBeVisible()
+  await expect(page.getByTestId('timeline')).toHaveCount(0)
+
+  await horizon.getByRole('radio', { name: 'Месяц', exact: true }).click()
+  await expect(page.getByRole('group', { name: 'Календарь месяца' })).toBeVisible()
+
+  await horizon.getByRole('radio', { name: 'Месяц', exact: true }).click()
+  await expect(panel).toHaveCount(0)
+  await expect(page.getByTestId('timeline')).toBeVisible()
 })

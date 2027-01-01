@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, openTab, quickAdd } from './helpers'
+import { openApp, openPeriods, quickAdd } from './helpers'
 
 const unscheduled = (page: Page) => page.getByRole('region', { name: 'Задачи дня без времени' })
 const rowButton = (page: Page, title: string) => unscheduled(page).getByRole('button', { name: new RegExp(`^${title}`) })
@@ -147,8 +147,7 @@ test('после действия выбор задач сбрасывается
 
 test('выбор задач работает и в списках «Периодов»', async ({ page }) => {
   await openApp(page)
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
+  await openPeriods(page, 'Неделя')
   await quickAdd(page, 'Отчёт')
   await quickAdd(page, 'План')
   const list = page.getByRole('region', { name: 'Задачи недели' })

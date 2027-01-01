@@ -1,9 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { addTask, card, editTask, openApp, openTab, openUnscheduledTask, quickAdd } from './helpers'
+import { addTask, card, editTask, openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
 
 async function openDayTiles(page: Page) {
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: 'День', exact: true }).click()
+  await openPeriods(page, 'День')
 }
 
 const tiles = (page: Page) => page.getByRole('region', { name: 'Задачи дня' })

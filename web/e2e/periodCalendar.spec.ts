@@ -1,13 +1,8 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { openApp, openTab, editTask, openUnscheduledTask, quickAdd } from './helpers'
+import { openApp, openPeriods, editTask, openUnscheduledTask, quickAdd } from './helpers'
 
 // The app opens on Monday, 9 November 2026 (see helpers): week 9–15 November, November starts on
 // a Sunday and ends on a Monday.
-
-async function openPeriods(page: Page, horizon: 'Неделя' | 'Месяц' | 'Год') {
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: horizon, exact: true }).click()
-}
 
 const weekCalendar = (page: Page) => page.getByRole('group', { name: 'Календарь недели' })
 const monthCalendar = (page: Page) => page.getByRole('group', { name: 'Календарь месяца' })
@@ -182,6 +177,7 @@ test('нажатие на день недели открывает этот де
   await expect(
     page.getByRole('navigation', { name: 'Разделы' }).getByRole('button', { name: 'День', exact: true }),
   ).toHaveAttribute('aria-current', 'page')
+  await expect(page.locator('.periods-panel')).toHaveCount(0)
   await expect(page.locator('.date-nav__label')).toContainText('11 ноября')
 })
 

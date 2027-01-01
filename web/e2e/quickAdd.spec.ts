@@ -1,14 +1,10 @@
-import { expect, test, type Page } from '@playwright/test'
-import { addTask, card, editTask, openApp, openTab, openUnscheduledTask, quickAdd } from './helpers'
-
-async function openPeriods(page: Page, horizon: 'День' | 'Неделя' | 'Месяц' | 'Год') {
-  await openTab(page, 'Периоды')
-  await page.getByRole('radiogroup', { name: 'Горизонт' }).getByRole('radio', { name: horizon, exact: true }).click()
-}
+import { expect, test } from '@playwright/test'
+import { addTask, card, editTask, openApp, openPeriods, openUnscheduledTask, quickAdd } from './helpers'
 
 test('новая задача создаётся вводом одного названия', async ({ page }) => {
   await openApp(page)
-  const input = page.getByLabel('Новая задача')
+  await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click()
+  const input = page.getByLabel('Новая задача', { exact: true })
   await input.fill('Позвонить маме')
   await input.press('Enter')
 
@@ -19,13 +15,14 @@ test('новая задача создаётся вводом одного на�
 
 test('при быстром добавлении задачи не выбирают горизонт', async ({ page }) => {
   await openApp(page)
-  const input = page.getByLabel('Новая задача')
+  await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click()
+  const input = page.getByLabel('Новая задача', { exact: true })
   await input.fill('Позвонить маме')
   await expect(page.getByRole('dialog')).toHaveCount(0)
-  await expect(page.getByRole('radiogroup', { name: 'Горизонт' })).toHaveCount(0)
 
   await input.press('Enter')
   await expect(page.getByRole('dialog')).toHaveCount(0)
+  await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toContainText('Позвонить маме')
 })
 
 test('новая задача сразу видна в текущем дне без времени', async ({ page }) => {
@@ -134,10 +131,36 @@ test('подзадача добавляется одним названием', 
 
 test('пустое название не добавляет задачу', async ({ page }) => {
   await openApp(page)
-  const input = page.getByLabel('Новая задача')
+  await page.getByRole('button', { name: 'Добавить задачу', exact: true }).click()
+  const input = page.getByLabel('Новая задача', { exact: true })
   await input.fill('   ')
   await input.press('Enter')
 
   await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toHaveCount(0)
   await expect(page.getByRole('dialog')).toHaveCount(0)
+})
+
+test('поле новой задачи на экране дня открывается по плюсику', async ({ page }) => {
+  await openApp(page)
+  const toggle = page.getByRole('button', { name: 'Добавить задачу', exact: true })
+  const viewIcons = page.getByRole('radiogroup', { name: 'Вид дня' })
+  await expect(toggle).toBeVisible()
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false')
+  await expect(page.getByLabel('Новая задача', { exact: true })).toHaveCount(0)
+
+  const toggleBox = (await toggle.boundingBox())!
+  const viewBox = (await viewIcons.boundingBox())!
+  const iconBox = (await viewIcons.getByRole('radio').first().boundingBox())!
+  expect(toggleBox.height).toBeLessThanOrEqual(viewBox.height + 1)
+  expect(Math.abs(toggleBox.width - iconBox.width)).toBeLessThanOrEqual(1)
+
+  await toggle.click()
+  const input = page.getByLabel('Новая задача', { exact: true })
+  await expect(input).toBeVisible()
+  await expect(input).toBeFocused()
+  await expect(input).toHaveAttribute('placeholder', 'Новая задача на сегодня')
+  await input.fill('Полить цветы')
+  await input.press('Enter')
+  await expect(input).toHaveValue('')
+  await expect(page.getByRole('region', { name: 'Задачи дня без времени' })).toContainText('Полить цветы')
 })
