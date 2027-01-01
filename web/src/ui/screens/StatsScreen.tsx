@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ComponentType } from 'react'
 import {
   StatisticsEngine,
   dateParts,
@@ -20,11 +20,23 @@ import {
   weekdayShort,
 } from '../format'
 import { FamilyModule } from '../family/FamilyModule'
+import { ChevronLeft, EnergyIcon, FamilyIcon, StatsIcon, TrainingIcon } from '../icons'
 import { ProgressDiary, type DiaryFields } from './ProgressDiary'
 import { TrainingScreen } from './TrainingScreen'
 
 const PERIODS: PeriodType[] = ['WEEK', 'MONTH', 'YEAR']
 type ProgressSection = 'DIARY' | 'TRAINING' | 'FAMILY' | 'STATS'
+
+const PROGRESS_SECTIONS: ReadonlyArray<{
+  id: ProgressSection
+  label: string
+  Icon: ComponentType<{ size?: number }>
+}> = [
+  { id: 'DIARY', label: 'Баланс энергии', Icon: EnergyIcon },
+  { id: 'TRAINING', label: 'Тренинг', Icon: TrainingIcon },
+  { id: 'FAMILY', label: 'Семья', Icon: FamilyIcon },
+  { id: 'STATS', label: 'Статистика', Icon: StatsIcon },
+]
 
 export function StatsScreen({
   date,
@@ -49,7 +61,7 @@ export function StatsScreen({
   onDeleteWorkout: (workoutId: string) => void
   onStartWorkoutTraining: (workout: PlannerData['workouts'][number]) => void
 }) {
-  const [section, setSection] = useState<ProgressSection>('DIARY')
+  const [section, setSection] = useState<ProgressSection | null>(null)
   const dynamics = useMemo(
     () =>
       StatisticsEngine.series({
@@ -62,38 +74,57 @@ export function StatsScreen({
   )
   const stats = dynamics.current
 
-  return (
-    <div className="screen">
-      <header className="screen__header">
-        <div className="mode-tabs">
-          <Segmented
-            label="Раздел прогресса"
-            options={[
-              ['DIARY', 'Дневник прогресса'],
-              ['TRAINING', 'Тренинг'],
-              ['FAMILY', 'Семья'],
-              ['STATS', 'Статистика'],
-            ]}
-            value={section}
-            onChange={setSection}
-          />
+  if (section === null) {
+    return (
+      <div className="screen progress-screen">
+        <div className="progress-tiles" role="group" aria-label="Разделы прогресса">
+          {PROGRESS_SECTIONS.map(({ id, label, Icon }) => (
+            <button
+              key={id}
+              type="button"
+              className="progress-tile"
+              data-section={id}
+              onClick={() => setSection(id)}
+            >
+              <span className="progress-tile__icon">
+                <Icon size={30} />
+              </span>
+              <span className="progress-tile__title">{label}</span>
+            </button>
+          ))}
         </div>
-        {section === 'STATS' && (
-          <>
-            <Segmented
-              label="Период"
-              options={PERIODS.map((p) => [p, PERIOD_LABEL[p]] as const)}
-              value={period}
-              onChange={onPeriodChange}
-            />
-            <DateNav
-              label={periodLabel(date, period, today)}
-              onPrevious={() => onDateChange(shiftDate(date, period, -1))}
-              onNext={() => onDateChange(shiftDate(date, period, 1))}
-            />
-          </>
-        )}
-      </header>
+      </div>
+    )
+  }
+
+  return (
+    <div className="screen progress-screen">
+      <div className="progress-detail-head">
+        <button
+          type="button"
+          className="text-button progress-back"
+          aria-label="К разделам прогресса"
+          onClick={() => setSection(null)}
+        >
+          <ChevronLeft size={18} /> Назад
+        </button>
+      </div>
+
+      {section === 'STATS' && (
+        <header className="screen__header">
+          <Segmented
+            label="Период"
+            options={PERIODS.map((p) => [p, PERIOD_LABEL[p]] as const)}
+            value={period}
+            onChange={onPeriodChange}
+          />
+          <DateNav
+            label={periodLabel(date, period, today)}
+            onPrevious={() => onDateChange(shiftDate(date, period, -1))}
+            onNext={() => onDateChange(shiftDate(date, period, 1))}
+          />
+        </header>
+      )}
 
       {section === 'DIARY' && (
         <ProgressDiary entries={data.diaryEntries} today={today} onEntryChange={onDiaryEntryChange} />

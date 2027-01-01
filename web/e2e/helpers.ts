@@ -142,10 +142,11 @@ export async function openPeriods(
 
 export async function openMode(
   page: Page,
-  section: 'Дневник прогресса' | 'Тренинг' | 'Семья' | 'Статистика' = 'Дневник прогресса',
+  section: 'Баланс энергии' | 'Тренинг' | 'Семья' | 'Статистика' = 'Баланс энергии',
 ) {
   await openTab(page, 'Прогресс')
-  await page.getByRole('radiogroup', { name: 'Раздел прогресса' }).getByRole('radio', { name: section, exact: true }).click()
+  await page.getByRole('button', { name: section, exact: true }).click()
+  await expect(page.getByRole('button', { name: 'К разделам прогресса', exact: true })).toBeVisible()
 }
 
 function escapeRegExp(text: string): string {
