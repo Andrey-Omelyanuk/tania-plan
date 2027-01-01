@@ -24,6 +24,15 @@ const TYPE_LABEL: Record<BudgetItemType, string> = {
   PAYMENT: 'Платёж',
 }
 
+function budgetBreakdown(actual: number, planned: number): string {
+  const remaining = planned - actual
+  const tail =
+    remaining >= 0
+      ? `остаток ${formatMoney(remaining)}`
+      : `перерасход ${formatMoney(-remaining)}`
+  return `${formatMoney(actual)} / ${formatMoney(planned)} / ${tail}`
+}
+
 export function BudgetPanel({ today, search }: { today: LocalDate; search: string }) {
   const data = usePlannerData()
   const repository = useRepository()
@@ -195,7 +204,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
           {summary.planned > 0 ? (
             <>
               <div className="budget-total__numbers">
-                Потрачено {formatMoney(summary.actual)} из {formatMoney(summary.planned)}
+                Потрачено {budgetBreakdown(summary.actual, summary.planned)}
               </div>
               <ProgressBar percent={percent} label="Потрачено от плана" />
               {overTotal && (
@@ -275,7 +284,7 @@ export function BudgetPanel({ today, search }: { today: LocalDate; search: strin
                     <span className="budget-category__name">{BUDGET_CATEGORY_LABEL[row.category]}</span>
                     <span className="budget-category__value">
                       {row.planned > 0
-                        ? `${formatMoney(row.actual)} / ${formatMoney(row.planned)}`
+                        ? budgetBreakdown(row.actual, row.planned)
                         : `${formatMoney(row.actual)} · без лимита`}
                     </span>
                   </div>

@@ -454,7 +454,11 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                   <span className="family-widget-row__title">Бюджет</span>
                   <span className="family-widget-row__text">
                     {budgetSummary.planned > 0
-                      ? `Потрачено ${formatMoney(budgetSummary.actual)} из ${formatMoney(budgetSummary.planned)}`
+                      ? `Потрачено ${formatMoney(budgetSummary.actual)} / ${formatMoney(budgetSummary.planned)} / ${
+                          budgetSummary.planned - budgetSummary.actual >= 0
+                            ? `остаток ${formatMoney(budgetSummary.planned - budgetSummary.actual)}`
+                            : `перерасход ${formatMoney(budgetSummary.actual - budgetSummary.planned)}`
+                        }`
                       : `Потрачено ${formatMoney(budgetSummary.actual)} · лимит не задан`}
                   </span>
                   {budgetSummary.planned > 0 && (

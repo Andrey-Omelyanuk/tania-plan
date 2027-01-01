@@ -1832,7 +1832,8 @@ button:disabled {
 }
 
 .training-table {
-  width: 100%;
+  width: auto;
+  min-width: 100%;
   border-collapse: collapse;
   font-size: 12px;
 }
@@ -4456,4 +4457,22 @@ textarea {
   flex-wrap: wrap;
   gap: 6px;
   margin-top: 4px;
+}
+
+.training-table__col-reference {
+  min-width: 0;
+}
+
+.training-table__reference-label {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.training-reference-cell {
+  min-width: 0;
+}
+
+.training-table__reference-cell .training__textarea {
+  width: 100%;
+  min-width: 0;
 }

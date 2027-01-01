@@ -402,6 +402,16 @@ function TrainingTable({
   const maxSets = TrainingEngine.maxSets(workout)
   const setIndexes = Array.from({ length: maxSets }, (_, index) => index)
   const editable = onSetSets !== undefined && onSetReference !== undefined && onNameLongPress !== undefined
+  const maxReferenceLength = workout.exercises.reduce(
+    (max, exercise) =>
+      Math.max(
+        max,
+        ...exercise.reference.split('\n').map((line) => line.trim().length),
+      ),
+    0,
+  )
+  const referenceWidth = Math.min(170, Math.max(72, maxReferenceLength * 7 + 18))
+  const referenceInnerWidth = referenceWidth - 10
 
   return (
     <div className="training-scroll">
@@ -409,6 +419,12 @@ function TrainingTable({
         className="training-table"
         aria-label={`Таблица тренировки «${workout.title || 'Тренировка'}», неделя ${weekIndex + 1}`}
       >
+        <colgroup>
+          <col />
+          <col className="training-table__col-sets" />
+          <col style={{ width: `${referenceWidth}px` }} />
+          <col span={maxSets} />
+        </colgroup>
         <thead>
           <tr>
             <th rowSpan={2} scope="col" className="training-table__col-name">
@@ -417,8 +433,18 @@ function TrainingTable({
             <th rowSpan={2} scope="col" className="training-table__col-sets">
               Подходы
             </th>
-            <th rowSpan={2} scope="col" className="training-table__col-reference">
-              Ориентир
+            <th
+              rowSpan={2}
+              scope="col"
+              className="training-table__col-reference"
+              style={{ width: `${referenceWidth}px`, minWidth: `${referenceWidth}px` }}
+            >
+              <span
+                className="training-table__reference-label"
+                style={{ width: `${referenceInnerWidth}px` }}
+              >
+                Ориентир
+              </span>
             </th>
             <th colSpan={maxSets} scope="colgroup">
               Неделя {weekIndex + 1}
@@ -476,18 +502,24 @@ function TrainingTable({
                       <span className="training__static-value">{exercise.sets}</span>
                     )}
                   </td>
-                  <td rowSpan={rowSpan} className="training-table__reference-cell">
-                    {editable ? (
-                      <AutoTextarea
-                        label={`Ориентир упражнения ${number}`}
-                        value={exercise.reference}
-                        onChange={(value) => onSetReference!(exercise.id, value)}
-                      />
-                    ) : (
-                      <span className="training__static-value training__static-value--wrap">
-                        {exercise.reference || '—'}
-                      </span>
-                    )}
+                  <td
+                    rowSpan={rowSpan}
+                    className="training-table__reference-cell"
+                    style={{ width: `${referenceWidth}px`, minWidth: `${referenceWidth}px` }}
+                  >
+                    <div className="training-reference-cell" style={{ width: `${referenceInnerWidth}px` }}>
+                      {editable ? (
+                        <AutoTextarea
+                          label={`Ориентир упражнения ${number}`}
+                          value={exercise.reference}
+                          onChange={(value) => onSetReference!(exercise.id, value)}
+                        />
+                      ) : (
+                        <span className="training__static-value training__static-value--wrap">
+                          {exercise.reference || '—'}
+                        </span>
+                      )}
+                    </div>
                   </td>
                   {singleRow
                     ? setIndexes.map((setIndex) => {

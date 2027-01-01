@@ -120,7 +120,7 @@ test('бюджет без лимита показывает «лимит не з
   await page.getByLabel('Лимит бюджета').fill('5000')
   await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
 
-  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 0 ₽ из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 0 ₽ / 5 000 ₽ / остаток 5 000 ₽')
   await expect(page.getByRole('progressbar', { name: 'Потрачено от плана' })).toBeVisible()
   await expect(page.locator('.budget-category').filter({ hasText: 'Продукты' })).toBeVisible()
   await expect(page.getByText(/Остальные \/ без лимита/)).toBeVisible()
@@ -257,24 +257,24 @@ test('бюджет задаётся отдельно на день, неделю
   await page.getByLabel('Категория бюджета').selectOption('GROCERIES')
   await page.getByLabel('Лимит бюджета').fill('5000')
   await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('/ 5 000 ₽')
 
   await period.getByRole('radio', { name: 'Месяц', exact: true }).click()
   await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 0 ₽ · лимит не задан')
   await period.getByRole('radio', { name: 'Неделя', exact: true }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('/ 5 000 ₽')
 
   await page.getByLabel('Название записи бюджета').fill('Продукты')
   await page.getByLabel('Факт, рублей').fill('700')
   await page.getByRole('button', { name: 'Добавить', exact: true }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ / 5 000 ₽ / остаток 4 300 ₽')
 
   await period.getByRole('radio', { name: 'День', exact: true }).click()
   await expect(page.locator('.budget-total__numbers')).toHaveText('Потрачено 700 ₽ · лимит не задан')
   await page.getByRole('button', { name: 'Задать бюджет' }).click()
   await page.getByLabel('Лимит бюджета').fill('1000')
   await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 1 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ / 1 000 ₽ / остаток 300 ₽')
 })
 
 test('в новую календарную неделю заполненная тренировка снова «Запланировано»', async ({ page }) => {
@@ -356,12 +356,12 @@ test('общий бюджет задаётся через категорию «�
   await expect(setupCategory.locator('option').first()).toHaveText('Общий')
   await page.getByLabel('Лимит бюджета').fill('5000')
   await page.getByRole('button', { name: 'Сохранить бюджет' }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 0 ₽ из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 0 ₽ / 5 000 ₽ / остаток 5 000 ₽')
 
   await page.getByLabel('Название записи бюджета').fill('Продукты')
   await page.getByLabel('Факт, рублей').fill('700')
   await page.getByRole('button', { name: 'Добавить', exact: true }).click()
-  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ из 5 000 ₽')
+  await expect(page.locator('.budget-total__numbers')).toContainText('Потрачено 700 ₽ / 5 000 ₽ / остаток 4 300 ₽')
   await expect(page.locator('.budget-category').filter({ hasText: 'Продукты' })).toContainText('без лимита')
 
   await page.getByRole('radiogroup', { name: 'Период бюджета' }).getByRole('radio', { name: 'Неделя', exact: true }).click()
@@ -387,4 +387,37 @@ test('выполнение задачи с идущим трекингом по�
   await expect(taskCard).toContainText('08:00–08:01')
   await expect(taskCard).toContainText('1м')
   await expect(taskCard).toHaveClass(/is-completed/)
+})
+
+test('колонка «Ориентир» сужается под короткий текст и расширяется под длинный', async ({ page }) => {
+  await openApp(page)
+  await openMode(page, 'Тренинг')
+  await page.getByRole('button', { name: 'Создать тренировку' }).click()
+  await page.locator('.training-card').click()
+  const dialog = page.getByRole('dialog')
+  const header = dialog.getByRole('columnheader', { name: 'Ориентир' })
+  const comment = dialog.getByLabel('Ориентир упражнения 1', { exact: true })
+
+  const emptyWidth = (await header.boundingBox())!.width
+  expect(emptyWidth).toBeLessThan(84)
+
+  await comment.fill('Спина ровно')
+  let mediumWidth = 0
+  await expect
+    .poll(async () => {
+      mediumWidth = (await header.boundingBox())!.width
+      return mediumWidth
+    })
+    .toBeGreaterThan(emptyWidth)
+  expect(mediumWidth).toBeLessThan(108)
+
+  await comment.fill('Очень длинный ориентир для упражнения на несколько слов и строк')
+  let longWidth = 0
+  await expect
+    .poll(async () => {
+      longWidth = (await header.boundingBox())!.width
+      return longWidth
+    })
+    .toBeGreaterThan(mediumWidth)
+  expect(longWidth).toBeLessThanOrEqual(172)
 })
