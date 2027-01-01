@@ -209,6 +209,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: 'https://example.com/blog/weekly-review',
       views: 840,
       readRate: 62,
+      checklist: [],
     },
     {
       id: 'seed-blog-2',
@@ -221,6 +222,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: 'https://example.com/blog/morning-habits',
       views: 520,
       readRate: 48,
+      checklist: [],
     },
     {
       id: 'seed-blog-3',
@@ -233,6 +235,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: 'https://example.com/blog/offline-planner',
       views: 1300,
       readRate: 71,
+      checklist: [],
     },
     {
       id: 'seed-blog-4',
@@ -245,11 +248,16 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: 'https://example.com/blog/month-summary',
       views: 610,
       readRate: 55,
+      checklist: [],
     },
     {
       id: 'seed-blog-5',
       title: 'Чек-лист для запуска пет-проекта',
-      status: 'EDITING' as const,
+      status: 'MONTAGE' as const,
+      checklist: [
+        { id: 'seed-check-1', title: 'Написать текст', done: true },
+        { id: 'seed-check-2', title: 'Собрать обложку', done: false },
+      ],
       tags: ['запуск', 'чек-лист'],
       deadline: plusDays(today, 2),
       publishedAt: null,
@@ -261,7 +269,11 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
     {
       id: 'seed-blog-6',
       title: 'Что я поняла за год ведения блога',
-      status: 'DRAFT' as const,
+      status: 'MONTAGE' as const,
+      checklist: [
+        { id: 'seed-check-3', title: 'Вычитать текст', done: true },
+        { id: 'seed-check-4', title: 'Подобрать иллюстрации', done: false },
+      ],
       tags: ['итоги'],
       deadline: plusDays(today, 6),
       publishedAt: null,
@@ -281,6 +293,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: '',
       views: 0,
       readRate: 0,
+      checklist: [],
     },
     {
       id: 'seed-blog-8',
@@ -293,6 +306,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: '',
       views: 0,
       readRate: 0,
+      checklist: [],
     },
     {
       id: 'seed-blog-9',
@@ -305,6 +319,7 @@ export function buildSeedData({ nowMillis, timeZone }: { nowMillis: number; time
       url: '',
       views: 0,
       readRate: 0,
+      checklist: [],
     },
   ]
 

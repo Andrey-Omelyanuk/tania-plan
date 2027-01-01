@@ -20,13 +20,12 @@ import { newId } from '../../data/ids'
 import { timeZone, useNow, usePlannerData, useRepository } from '../PlannerContext'
 import { Field, QuickAdd, Segmented, Sheet } from '../components'
 import { deadlineClass, monthName, shortDayMonth } from '../format'
-import { ChevronLeft } from '../icons'
+import { Check, ChevronLeft } from '../icons'
 
 const STATUS_FILTERS: ReadonlyArray<readonly [BlogPostStatus | 'ALL', string]> = [
   ['ALL', 'Все'],
   ['IDEA', 'Идея'],
-  ['DRAFT', 'Черновик'],
-  ['EDITING', 'Редактура'],
+  ['MONTAGE', 'Монтаж'],
   ['PUBLISHED', 'Опубликовано'],
 ]
 
@@ -55,6 +54,7 @@ export function BlogModule({
     startNew ? newBlogPost(newId(), { status: startNew.status }) : null,
   )
   const [draftError, setDraftError] = useState<string | null>(null)
+  const [newItems, setNewItems] = useState<Record<string, string>>({})
 
   const summary = useMemo(
     () => BlogEngine.summary({ posts: data.blogPosts, goals: data.blogGoals, today }),
@@ -81,7 +81,8 @@ export function BlogModule({
     return (
       post.title.toLowerCase().includes(query) ||
       post.tags.some((tag) => tag.toLowerCase().includes(query)) ||
-      post.url.toLowerCase().includes(query)
+      post.url.toLowerCase().includes(query) ||
+      post.checklist.some((item) => item.title.toLowerCase().includes(query))
     )
   })
 
@@ -113,7 +114,7 @@ export function BlogModule({
   const goalsInPeriod = BlogEngine.publishedInPeriod(data.blogPosts, goalPeriod, today)
 
   const openPost = (post: BlogPost) => {
-    setDraft({ ...post, tags: [...post.tags] })
+    setDraft({ ...post, tags: [...post.tags], checklist: post.checklist ?? [] })
     setDraftError(null)
   }
 
@@ -150,18 +151,7 @@ export function BlogModule({
           type="button"
           className="button button--primary module-add"
           onClick={() => {
-            setDraft({
-              id: newId(),
-              title: '',
-              status: 'IDEA',
-              tags: [],
-              deadline: null,
-              publishedAt: null,
-              wordCount: 0,
-              url: '',
-              views: 0,
-              readRate: 0,
-            })
+            setDraft(newBlogPost(newId(), { status: 'IDEA' }))
             setDraftError(null)
           }}
         >
@@ -198,20 +188,7 @@ export function BlogModule({
         label="Новая идея поста"
         placeholder="Быстро добавить идею в бэклог"
         submitLabel="Добавить идею"
-        onAdd={(title) =>
-          repository.saveBlogPost({
-            id: newId(),
-            title,
-            status: 'IDEA',
-            tags: [],
-            deadline: null,
-            publishedAt: null,
-            wordCount: 0,
-            url: '',
-            views: 0,
-            readRate: 0,
-          })
-        }
+        onAdd={(title) => repository.saveBlogPost(newBlogPost(newId(), { title, status: 'IDEA' }))}
       />
 
       <div className="blog-top">
@@ -312,37 +289,89 @@ export function BlogModule({
                     <button type="button" className="blog-card__title" onClick={() => openPost(post)}>
                       {post.title || 'Без названия'}
                     </button>
-                    {post.tags.length > 0 && (
-                      <div className="tag-row">
-                        {post.tags.map((tag) => (
-                          <span className="tag" key={tag}>
-                            {tag}
-                          </span>
+                    {post.status === 'PUBLISHED' ? (
+                      <>
+                        {post.tags.length > 0 && (
+                          <div className="tag-row">
+                            {post.tags.map((tag) => (
+                              <span className="tag" key={tag}>
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                        <div className="blog-card__meta">
+                          {post.publishedAt ? (
+                            <span>вышел {shortDayMonth(post.publishedAt)}</span>
+                          ) : post.deadline ? (
+                            <span className={deadlineClass(post.deadline, today)}>
+                              дедлайн {shortDayMonth(post.deadline)}
+                            </span>
+                          ) : (
+                            <span>без дедлайна</span>
+                          )}
+                          <span>{wordsLabel(post.wordCount)}</span>
+                        </div>
+                        {post.url && (
+                          <a
+                            className="blog-card__link"
+                            href={post.url}
+                            target="_blank"
+                            rel="noreferrer"
+                            onClick={(event) => event.stopPropagation()}
+                          >
+                            Ссылка
+                          </a>
+                        )}
+                      </>
+                    ) : (
+                      <div className="blog-checklist">
+                        {post.checklist.map((item) => (
+                          <div className="blog-checklist__item" key={item.id}>
+                            <button
+                              type="button"
+                              role="checkbox"
+                              aria-checked={item.done}
+                              aria-label={`${item.done ? 'Снять отметку' : 'Отметить'}: ${item.title}`}
+                              className={item.done ? 'blog-checklist__check is-done' : 'blog-checklist__check'}
+                              onClick={() => repository.toggleBlogChecklistItem(post.id, item.id)}
+                            >
+                              {item.done && <Check size={13} />}
+                            </button>
+                            <span className={item.done ? 'blog-checklist__text is-done' : 'blog-checklist__text'}>
+                              {item.title}
+                            </span>
+                          </div>
                         ))}
+                        <form
+                          className="blog-checklist__add"
+                          onSubmit={(event) => {
+                            event.preventDefault()
+                            const value = (newItems[post.id] ?? '').trim()
+                            if (!value) return
+                            repository.addBlogChecklistItem(post.id, value)
+                            setNewItems((current) => ({ ...current, [post.id]: '' }))
+                          }}
+                        >
+                          <input
+                            className="input input--small"
+                            aria-label={`Новый пункт: ${post.title}`}
+                            placeholder="+ пункт"
+                            value={newItems[post.id] ?? ''}
+                            onChange={(event) =>
+                              setNewItems((current) => ({ ...current, [post.id]: event.target.value }))
+                            }
+                          />
+                          <button
+                            type="submit"
+                            className="button button--small"
+                            aria-label={`Добавить пункт: ${post.title}`}
+                            disabled={!(newItems[post.id] ?? '').trim()}
+                          >
+                            +
+                          </button>
+                        </form>
                       </div>
-                    )}
-                    <div className="blog-card__meta">
-                      {post.status === 'PUBLISHED' && post.publishedAt ? (
-                        <span>вышел {shortDayMonth(post.publishedAt)}</span>
-                      ) : post.deadline ? (
-                        <span className={deadlineClass(post.deadline, today)}>
-                          дедлайн {shortDayMonth(post.deadline)}
-                        </span>
-                      ) : (
-                        <span>без дедлайна</span>
-                      )}
-                      <span>{wordsLabel(post.wordCount)}</span>
-                    </div>
-                    {post.url && (
-                      <a
-                        className="blog-card__link"
-                        href={post.url}
-                        target="_blank"
-                        rel="noreferrer"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        Ссылка
-                      </a>
                     )}
                     <div className="blog-card__actions">
                       <select
@@ -554,9 +583,9 @@ export function BlogModule({
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() => setStatus(post, 'DRAFT')}
+                    onClick={() => setStatus(post, 'MONTAGE')}
                   >
-                    В черновик
+                    В монтаж
                   </button>
                 </div>
               ))}
@@ -634,72 +663,74 @@ export function BlogModule({
                 }
               />
             </Field>
-            <div className="row-fields">
-              <Field label="Дедлайн">
-                <input
-                  className="input"
-                  type="date"
-                  aria-label="Дедлайн поста"
-                  value={draft.deadline ?? ''}
-                  onChange={(event) => setDraft({ ...draft, deadline: event.target.value || null })}
-                />
-              </Field>
-              <Field label="Дата публикации">
-                <input
-                  className="input"
-                  type="date"
-                  aria-label="Дата публикации"
-                  value={draft.publishedAt ?? ''}
-                  onChange={(event) => setDraft({ ...draft, publishedAt: event.target.value || null })}
-                />
-              </Field>
-            </div>
-            <div className="row-fields">
-              <Field label="Слов">
-                <input
-                  className="input"
-                  inputMode="numeric"
-                  aria-label="Количество слов"
-                  value={String(draft.wordCount)}
-                  onChange={(event) =>
-                    setDraft({ ...draft, wordCount: Number(event.target.value.replace(/[^\d]/g, '') || 0) })
-                  }
-                />
-              </Field>
-              <Field label="Дочитывания, %">
-                <input
-                  className="input"
-                  inputMode="numeric"
-                  aria-label="Дочитываемость"
-                  value={String(draft.readRate)}
-                  onChange={(event) =>
-                    setDraft({
-                      ...draft,
-                      readRate: Math.min(100, Number(event.target.value.replace(/[^\d]/g, '') || 0)),
-                    })
-                  }
-                />
-              </Field>
-            </div>
-            <Field label="Ссылка">
+            <Field label="Дедлайн">
               <input
                 className="input"
-                aria-label="Ссылка на пост"
-                value={draft.url}
-                onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+                type="date"
+                aria-label="Дедлайн поста"
+                value={draft.deadline ?? ''}
+                onChange={(event) => setDraft({ ...draft, deadline: event.target.value || null })}
               />
             </Field>
-            <Field label="Просмотры (для аналитики)">
-              <input
-                className="input"
-                inputMode="numeric"
-                aria-label="Просмотры"
-                value={String(draft.views)}
-                onChange={(event) =>
-                  setDraft({ ...draft, views: Number(event.target.value.replace(/[^\d]/g, '') || 0) })
-                }
-              />
-            </Field>
+            {draft.status === 'PUBLISHED' && (
+              <>
+                <Field label="Дата публикации">
+                  <input
+                    className="input"
+                    type="date"
+                    aria-label="Дата публикации"
+                    value={draft.publishedAt ?? ''}
+                    onChange={(event) => setDraft({ ...draft, publishedAt: event.target.value || null })}
+                  />
+                </Field>
+                <div className="row-fields">
+                  <Field label="Слов">
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label="Количество слов"
+                      value={String(draft.wordCount)}
+                      onChange={(event) =>
+                        setDraft({ ...draft, wordCount: Number(event.target.value.replace(/[^\d]/g, '') || 0) })
+                      }
+                    />
+                  </Field>
+                  <Field label="Дочитывания, %">
+                    <input
+                      className="input"
+                      inputMode="numeric"
+                      aria-label="Дочитываемость"
+                      value={String(draft.readRate)}
+                      onChange={(event) =>
+                        setDraft({
+                          ...draft,
+                          readRate: Math.min(100, Number(event.target.value.replace(/[^\d]/g, '') || 0)),
+                        })
+                      }
+                    />
+                  </Field>
+                </div>
+                <Field label="Ссылка">
+                  <input
+                    className="input"
+                    aria-label="Ссылка на пост"
+                    value={draft.url}
+                    onChange={(event) => setDraft({ ...draft, url: event.target.value })}
+                  />
+                </Field>
+                <Field label="Просмотры (для аналитики)">
+                  <input
+                    className="input"
+                    inputMode="numeric"
+                    aria-label="Просмотры"
+                    value={String(draft.views)}
+                    onChange={(event) =>
+                      setDraft({ ...draft, views: Number(event.target.value.replace(/[^\d]/g, '') || 0) })
+                    }
+                  />
+                </Field>
+              </>
+            )}
             {draftError && <div className="form__error">{draftError}</div>}
             <div className="button-row">
               <button

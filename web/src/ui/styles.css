@@ -2890,7 +2890,7 @@ textarea {
 
 .blog-kanban {
   display: grid;
-  grid-template-columns: repeat(4, minmax(210px, 1fr));
+  grid-template-columns: repeat(3, minmax(190px, 1fr));
   gap: 10px;
   overflow-x: auto;
   padding-bottom: 4px;
@@ -2983,6 +2983,65 @@ textarea {
 .blog-card__actions .input {
   flex: 1;
   min-width: 0;
+}
+
+.blog-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.blog-checklist__item {
+  display: flex;
+  align-items: flex-start;
+  gap: 7px;
+  font-size: 13px;
+  line-height: 1.35;
+}
+
+.blog-checklist__check {
+  display: inline-grid;
+  flex: 0 0 18px;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  margin-top: 1px;
+  border: 1.5px solid #b9adab;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.blog-checklist__check.is-done {
+  border-color: var(--primary);
+  background: var(--primary);
+}
+
+.blog-checklist__text {
+  overflow-wrap: anywhere;
+}
+
+.blog-checklist__text.is-done {
+  color: var(--text-2);
+  text-decoration: line-through;
+}
+
+.blog-checklist__add {
+  display: flex;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.blog-checklist__add .input {
+  flex: 1;
+  min-width: 0;
+  height: 30px;
+  font-size: 12.5px;
+}
+
+.blog-checklist__add .button {
+  flex: 0 0 auto;
+  min-height: 30px;
+  padding: 0 10px;
 }
 
 .blog-grid {

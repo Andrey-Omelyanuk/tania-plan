@@ -72,15 +72,15 @@ test('плитки дашборда разворачивают карточку 
   await expect(details).toBeVisible()
 })
 
-test('быстрые действия блога «+ Идея» и «+ Черновик» на дашборде создают пост', async ({ page }) => {
+test('быстрые действия блога «+ Идея» и «+ Монтаж» на дашборде создают пост', async ({ page }) => {
   await openApp(page)
   await openDashboard(page)
   const blog = await expandWidget(page, 'blog')
 
   await blog.getByRole('button', { name: 'Создать первый пост' }).click()
   let dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Заголовок поста').fill('Первый черновик')
-  await expect(dialog.getByRole('radio', { name: 'Черновик' })).toHaveAttribute('aria-checked', 'true')
+  await dialog.getByLabel('Заголовок поста').fill('Первый монтаж')
+  await expect(dialog.getByRole('radio', { name: 'Монтаж' })).toHaveAttribute('aria-checked', 'true')
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByRole('button', { name: 'Назад' }).click()
 
@@ -100,7 +100,7 @@ test('модуль блога открывается и показывает к�
 
   await expect(page.getByRole('heading', { name: 'Прогресс по блогу' })).toBeVisible()
   const kanban = page.locator('section[aria-label="Канбан блога"]')
-  await expect(kanban.locator('.blog-column__head')).toHaveText(['Идея0', 'Черновик0', 'Редактура0', 'Опубликовано0'])
+  await expect(kanban.locator('.blog-column__head')).toHaveText(['Идея0', 'Монтаж0', 'Опубликовано0'])
   await expect(page.getByRole('group', { name: 'Календарь публикаций месяца' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Heatmap публикаций по неделям' })).toBeVisible()
   await expect(page.getByRole('img', { name: 'Кольцо прогресса цели' })).toBeVisible()
@@ -117,28 +117,81 @@ test('в блоге можно создать пост с тегами, дедл
   const dialog = page.getByRole('dialog')
 
   await dialog.getByLabel('Заголовок поста').fill('Мой первый пост')
-  await dialog.getByRole('radio', { name: 'Черновик' }).click()
+  await dialog.getByRole('radio', { name: 'Монтаж' }).click()
   await dialog.getByLabel('Теги поста').fill('жизнь, тест')
   await dialog.getByLabel('Дедлайн поста').fill('2026-11-12')
-  await dialog.getByLabel('Количество слов').fill('750')
-  await dialog.getByLabel('Ссылка на пост').fill('https://example.com/post')
+  await expect(dialog.getByLabel('Количество слов')).toHaveCount(0)
+  await expect(dialog.getByLabel('Ссылка на пост')).toHaveCount(0)
+  await expect(dialog.getByLabel('Просмотры')).toHaveCount(0)
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
 
   let card = page.locator('.blog-card').filter({ hasText: 'Мой первый пост' })
+  await expect(card).not.toContainText('750 слов')
+  await expect(card.getByRole('link', { name: 'Ссылка' })).toHaveCount(0)
+  await expect(card.getByLabel('Новый пункт: Мой первый пост')).toBeVisible()
+
+  await card.getByRole('button', { name: 'Мой первый пост', exact: true }).click()
+  const editDialog = page.getByRole('dialog')
+  await editDialog.getByRole('radio', { name: 'Опубликовано' }).click()
+  await editDialog.getByLabel('Дата публикации').fill('2026-11-09')
+  await editDialog.getByLabel('Количество слов').fill('750')
+  await editDialog.getByLabel('Ссылка на пост').fill('https://example.com/post')
+  await editDialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  card = page.locator('.blog-card').filter({ hasText: 'Мой первый пост' })
   await expect(card).toContainText('жизнь')
-  await expect(card).toContainText('тест')
-  await expect(card).toContainText('дедлайн 12.11')
   await expect(card).toContainText('750 слов')
   await expect(card.getByRole('link', { name: 'Ссылка' })).toHaveAttribute('href', 'https://example.com/post')
-
-  await card.getByLabel('Статус поста «Мой первый пост»').selectOption('PUBLISHED')
-  card = page.locator('.blog-card').filter({ hasText: 'Мой первый пост' })
   await expect(card).toContainText('вышел 09.11')
 
   await page.getByLabel('Поиск по блогу').fill('нет такого поста')
   await expect(page.locator('.blog-card').filter({ hasText: 'Мой первый пост' })).toHaveCount(0)
   await page.getByLabel('Поиск по блогу').fill('первый')
   await expect(page.locator('.blog-card').filter({ hasText: 'Мой первый пост' })).toBeVisible()
+})
+
+test('чек-лист идеи и монтажа добавляет отмеченные пункты в день и не показывает аналитику', async ({ page }) => {
+  await openApp(page)
+  await openBlog(page)
+
+  await page.getByRole('button', { name: 'Новый пост' }).click()
+  let dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Заголовок поста').fill('Идея с чек-листом')
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const ideaCard = page.locator('.blog-card').filter({ hasText: 'Идея с чек-листом' })
+  await expect(ideaCard).not.toContainText('слов')
+  await expect(ideaCard.getByRole('link')).toHaveCount(0)
+  await ideaCard.getByLabel('Новый пункт: Идея с чек-листом').fill('Придумать заголовок')
+  await ideaCard.getByRole('button', { name: 'Добавить пункт: Идея с чек-листом' }).click()
+  await ideaCard.getByRole('checkbox', { name: 'Отметить: Придумать заголовок' }).click()
+  await expect(
+    ideaCard.getByRole('checkbox', { name: 'Снять отметку: Придумать заголовок' }),
+  ).toHaveAttribute('aria-checked', 'true')
+
+  await page.getByRole('button', { name: 'Новый пост' }).click()
+  dialog = page.getByRole('dialog')
+  await dialog.getByLabel('Заголовок поста').fill('Монтаж с чек-листом')
+  await dialog.getByRole('radio', { name: 'Монтаж' }).click()
+  await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
+  const montageCard = page.locator('.blog-card').filter({ hasText: 'Монтаж с чек-листом' })
+  await expect(montageCard).not.toContainText('слов')
+  await expect(montageCard.getByRole('link')).toHaveCount(0)
+  await montageCard.getByLabel('Новый пункт: Монтаж с чек-листом').fill('Собрать обложку')
+  await montageCard.getByRole('button', { name: 'Добавить пункт: Монтаж с чек-листом' }).click()
+  await montageCard.getByRole('checkbox', { name: 'Отметить: Собрать обложку' }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
+
+  await openTab(page, 'День')
+  const unscheduled = page.getByRole('region', { name: 'Задачи дня без времени' })
+  await expect(unscheduled).toContainText('Придумать заголовок')
+  await expect(unscheduled).toContainText('Собрать обложку')
+
+  await openBlog(page)
+  const uncheckedCard = page.locator('.blog-card').filter({ hasText: 'Идея с чек-листом' })
+  await uncheckedCard.getByRole('checkbox', { name: 'Снять отметку: Придумать заголовок' }).click()
+  await page.getByRole('button', { name: 'Назад' }).click()
+  await openTab(page, 'День')
+  await expect(unscheduled).not.toContainText('Придумать заголовок')
+  await expect(unscheduled).toContainText('Собрать обложку')
 })
 
 test('цель блога сохраняется кольцом прогресса', async ({ page }) => {

@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { isActive, localDate, makeTask, minuteOfDay, scheduleTask, type ScheduleRule } from '../domain'
+import { isActive, localDate, makeTask, minuteOfDay, newBlogPost, scheduleTask, type ScheduleRule } from '../domain'
 import { PlannerRepository } from './repository'
 import { InvalidDataError } from './serialization'
 import { MemoryStorage } from './storage'
@@ -311,12 +311,61 @@ describe('PlannerRepository', () => {
     expect(repo.data.schedules[0]!.generatedDates).toEqual([date])
   })
 
+  test('старые статусы «Черновик» и «Редактура» при импорте становятся «Монтажом»', () => {
+    const repo = repository()
+    repo.importText(
+      JSON.stringify({
+        blogPosts: [
+          { id: 'draft', title: 'Старый черновик', status: 'DRAFT', tags: [], wordCount: 0, views: 0, readRate: 0 },
+          { id: 'editing', title: 'Старая редактура', status: 'EDITING', tags: [], wordCount: 0, views: 0, readRate: 0 },
+          { id: 'idea', title: 'Идея', status: 'IDEA', tags: [], wordCount: 0, views: 0, readRate: 0 },
+        ],
+      }),
+    )
+
+    expect(repo.data.blogPosts.map((post) => [post.id, post.status, post.checklist])).toEqual([
+      ['draft', 'MONTAGE', []],
+      ['editing', 'MONTAGE', []],
+      ['idea', 'IDEA', []],
+    ])
+  })
+
+  test('отмеченный пункт чек-листа блога попадает в день, а снятый — исчезает из дня', () => {
+    const repo = repository()
+    repo.saveBlogPost(newBlogPost('post', { title: 'Пост', status: 'MONTAGE' }))
+    repo.addBlogChecklistItem('post', 'Собрать обложку')
+    const item = repo.data.blogPosts[0]!.checklist[0]!
+
+    repo.toggleBlogChecklistItem('post', item.id)
+
+    const checked = repo.data.blogPosts[0]!.checklist[0]!
+    expect(checked).toMatchObject({ title: 'Собрать обложку', done: true })
+    expect(checked.taskId).toBeTruthy()
+    expect(repo.data.tasks).toHaveLength(1)
+    expect(repo.data.tasks[0]).toMatchObject({
+      id: checked.taskId,
+      title: 'Собрать обложку',
+      horizon: 'DAY',
+      dueDate: date,
+      completed: true,
+    })
+
+    repo.toggleBlogChecklistItem('post', item.id)
+
+    expect(repo.data.blogPosts[0]!.checklist[0]).toEqual({
+      id: item.id,
+      title: 'Собрать обложку',
+      done: false,
+    })
+    expect(repo.data.tasks).toHaveLength(0)
+  })
+
   test('блог, бюджет и семейные записи сохраняются и загружаются из файла', () => {
     const source = repository()
     source.saveBlogPost({
       id: 'post',
       title: 'Пост',
-      status: 'DRAFT',
+      status: 'MONTAGE',
       tags: ['тест'],
       deadline: date,
       publishedAt: null,
@@ -324,6 +373,7 @@ describe('PlannerRepository', () => {
       url: 'https://example.com',
       views: 10,
       readRate: 50,
+      checklist: [{ id: 'check', title: 'Обложка', done: false }],
     })
     source.saveBlogGoal({ id: 'goal-week', period: 'WEEK', target: 2 })
     source.saveBlogGoal({ id: 'goal-month', period: 'MONTH', target: 8 })

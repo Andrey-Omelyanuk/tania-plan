@@ -14,6 +14,7 @@ import {
   dateOf,
   isActive,
   isScheduled,
+  makeTask,
   moveTask,
   systemTimeZone,
   toLocalDateTime,
@@ -414,6 +415,68 @@ export class PlannerRepository {
     this.persist({
       ...this.current,
       blogPosts: this.current.blogPosts.filter((item) => item.id !== postId),
+    })
+  }
+
+  addBlogChecklistItem(postId: string, title: string): void {
+    const trimmed = title.trim()
+    if (!trimmed) return
+    const post = this.current.blogPosts.find((item) => item.id === postId)
+    if (!post) return
+    const checklist = [...(post.checklist ?? []), { id: this.idFactory(), title: trimmed, done: false }]
+    this.persist({
+      ...this.current,
+      blogPosts: this.current.blogPosts.map((item) =>
+        item.id === postId ? { ...item, checklist } : item,
+      ),
+    })
+  }
+
+  toggleBlogChecklistItem(postId: string, itemId: string): void {
+    const post = this.current.blogPosts.find((item) => item.id === postId)
+    const item = post?.checklist?.find((entry) => entry.id === itemId)
+    if (!post || !item) return
+    if (!item.done) {
+      // A checked checklist item becomes a completed day task; unchecked items stay in the blog only.
+      const taskId = this.idFactory()
+      const task = makeTask({
+        id: taskId,
+        title: item.title,
+        horizon: 'DAY',
+        dueDate: this.today(),
+        completed: true,
+        createdAtMillis: this.clock(),
+      })
+      const checklist = post.checklist.map((entry) =>
+        entry.id === itemId ? { ...entry, done: true, taskId } : entry,
+      )
+      this.persist({
+        ...this.current,
+        tasks: [...this.current.tasks, task],
+        blogPosts: this.current.blogPosts.map((entry) =>
+          entry.id === postId ? { ...entry, checklist } : entry,
+        ),
+      })
+      return
+    }
+    const linkedTaskId = item.taskId
+    const checklist = post.checklist.map((entry) =>
+      entry.id === itemId ? { id: entry.id, title: entry.title, done: false } : entry,
+    )
+    this.persist({
+      ...this.current,
+      tasks: linkedTaskId
+        ? this.current.tasks.filter((task) => task.id !== linkedTaskId)
+        : this.current.tasks,
+      sessions: linkedTaskId
+        ? this.current.sessions.filter((session) => session.taskId !== linkedTaskId)
+        : this.current.sessions,
+      entries: linkedTaskId
+        ? this.current.entries.filter((entry) => entry.taskId !== linkedTaskId)
+        : this.current.entries,
+      blogPosts: this.current.blogPosts.map((entry) =>
+        entry.id === postId ? { ...entry, checklist } : entry,
+      ),
     })
   }
 

@@ -63,7 +63,7 @@ test('на «Периодах» подсказка добавления зави
 
   await expect(page.getByLabel('Новая задача')).toHaveAttribute('placeholder', 'Новая задача на неделю')
   await expect(page.getByRole('button', { name: 'Добавить задачу на неделю' })).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toBeDisabled()
+  await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Добавить задачу на неделю' }).click()
   await expect(page.getByLabel('Новая задача')).toBeFocused()
 
@@ -87,6 +87,17 @@ test('хвосты с прошлой недели переносятся в пу
 
   await page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' }).click()
   await expect(list).toContainText('Хвост')
+})
+
+test('кнопка переноса хвостов с прошлой недели видна только когда хвосты есть', async ({ page }) => {
+  await openApp(page)
+  await openTab(page, 'Периоды')
+  await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toHaveCount(0)
+
+  await openTab(page, 'День')
+  await addTask(page, { title: 'Хвост', horizon: 'Неделя', due: '2026-11-06' })
+  await openTab(page, 'Периоды')
+  await expect(page.getByRole('button', { name: 'Перенести хвосты с прошлой недели' })).toBeVisible()
 })
 
 test('под датой в неделе подписано количество задач и есть тултип', async ({ page }) => {
@@ -215,12 +226,12 @@ test('карточка блога после создания поста пок�
 
   await blog.getByRole('button', { name: 'Создать первый пост' }).click()
   const dialog = page.getByRole('dialog')
-  await dialog.getByLabel('Заголовок поста').fill('Черновик')
+  await dialog.getByLabel('Заголовок поста').fill('Монтаж')
   await dialog.getByRole('button', { name: 'Сохранить', exact: true }).click()
   await page.getByRole('button', { name: 'Назад' }).click()
 
   await expect(blog.getByRole('button', { name: '+ Идея' })).toBeVisible()
-  await expect(blog.getByRole('button', { name: '+ Черновик' })).toBeVisible()
+  await expect(blog.getByRole('button', { name: '+ Монтаж' })).toBeVisible()
   await expect(blog.getByRole('button', { name: 'Задать цель' })).toBeVisible()
   await expect(blog.locator('.blog-rhythm__bar')).toHaveCount(4)
   const inactive = await blog.locator('.blog-rhythm__bar.is-active').count()

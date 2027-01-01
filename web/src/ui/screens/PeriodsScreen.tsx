@@ -163,18 +163,16 @@ export function PeriodsScreen({
         onClick: focusQuickAdd,
       },
     ]
-    if (emptyHorizon === 'WEEK' && emptySelected === null) {
+    if (emptyHorizon === 'WEEK' && emptySelected === null && previousWeekTails.length > 0) {
       actions.push({
         label: 'Перенести хвосты с прошлой недели',
         onClick: () => {
-          if (previousWeekTails.length === 0) return
           setSelection(null)
           onMoveTasks(
             previousWeekTails.map((task) => task.id),
             currentWeekEnd,
           )
         },
-        disabled: previousWeekTails.length === 0,
         secondary: true,
       })
     }

@@ -486,12 +486,12 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
               <div className="dash-empty">
                 <div className="dash-empty__title">Постов пока нет</div>
                 <p className="panel__text">
-                  Начните с идеи или черновика — цель, ритм и календарь появятся здесь.
+                  Начните с идеи или монтажа — цель, ритм и календарь появятся здесь.
                 </p>
                 <button
                   type="button"
                   className="button button--primary"
-                  onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'DRAFT' })}
+                  onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'MONTAGE' })}
                 >
                   Создать первый пост
                 </button>
@@ -565,9 +565,9 @@ export function DashboardScreen({ onOpenDay }: { onOpenDay: () => void }) {
                   <button
                     type="button"
                     className="button button--small"
-                    onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'DRAFT' })}
+                    onClick={() => openModule('blog', { kind: 'BLOG', startStatus: 'MONTAGE' })}
                   >
-                    + Черновик
+                    + Монтаж
                   </button>
                 </div>
               </>

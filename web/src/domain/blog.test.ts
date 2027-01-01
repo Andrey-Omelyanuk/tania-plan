@@ -12,8 +12,8 @@ describe('BlogEngine', () => {
     post({ id: 'p1', title: 'Вышел вчера', status: 'PUBLISHED', publishedAt: localDate(2026, 11, 8), wordCount: 1000 }),
     post({ id: 'p2', title: 'Вышел на этой неделе', status: 'PUBLISHED', publishedAt: localDate(2026, 11, 9), wordCount: 500 }),
     post({ id: 'p3', title: 'Прошлый месяц', status: 'PUBLISHED', publishedAt: localDate(2026, 10, 20), wordCount: 800 }),
-    post({ id: 'p4', title: 'В редактуре', status: 'EDITING', deadline: localDate(2026, 11, 10) }),
-    post({ id: 'p5', title: 'Черновик', status: 'DRAFT', deadline: localDate(2026, 11, 20) }),
+    post({ id: 'p4', title: 'На монтаже', status: 'MONTAGE', deadline: localDate(2026, 11, 10) }),
+    post({ id: 'p5', title: 'Монтаж', status: 'MONTAGE', deadline: localDate(2026, 11, 20) }),
     post({ id: 'p6', title: 'Идея', status: 'IDEA', deadline: localDate(2026, 11, 9) }),
   ]
 
@@ -68,9 +68,9 @@ describe('BlogEngine', () => {
   })
 
   test('дедлайн поста подсвечивается как просроченный или скорый', () => {
-    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 8), status: 'DRAFT' }, today)).toBe('overdue')
-    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 11), status: 'DRAFT' }, today)).toBe('soon')
-    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 25), status: 'DRAFT' }, today)).toBe('ok')
+    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 8), status: 'MONTAGE' }, today)).toBe('overdue')
+    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 11), status: 'MONTAGE' }, today)).toBe('soon')
+    expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 25), status: 'MONTAGE' }, today)).toBe('ok')
     expect(BlogEngine.deadlineState({ deadline: localDate(2026, 11, 8), status: 'PUBLISHED' }, today)).toBeNull()
   })
 

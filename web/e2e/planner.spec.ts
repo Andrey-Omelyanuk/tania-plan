@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test } from '@playwright/test'
-import { addTask, card, openApp, openMode, openTab, openUnscheduledTask, quickAdd } from './helpers'
+import { addTask, card, openApp, openMode, openTab, openUnscheduledTask, quickAdd, waitForSaved } from './helpers'
 
 test('быстро добавленная задача остаётся после перезагрузки страницы', async ({ page }) => {
   await openApp(page)
@@ -49,6 +49,21 @@ test('трекинг из карточки начисляет баллы, кот
   // 25 minutes × importance 2.
   await expect(page.getByTestId('stats')).toContainText('Баллы50')
   await expect(page.getByTestId('stats')).toContainText('Факт25м')
+})
+
+test('трекинг продолжается после закрытия приложения и открытия его заново', async ({ page }) => {
+  const context = page.context()
+  await openApp(page)
+  await addTask(page, { title: 'Фоновый отчёт', start: '08:00', minutes: 60 })
+  await card(page, 'Фоновый отчёт').getByRole('button', { name: 'Начать трекинг' }).click()
+  await waitForSaved(page, '"endedAtMillis": null')
+  await page.close()
+
+  const reopened = await context.newPage()
+  await openApp(reopened, new Date('2026-11-09T08:20:00+03:00'))
+
+  await expect(card(reopened, 'Фоновый отчёт')).toContainText(/(19|20)м/)
+  await expect(card(reopened, 'Фоновый отчёт').getByRole('button', { name: 'Остановить трекинг' })).toBeVisible()
 })
 
 test('выполнение задачи со временем и датой не спрашивает время и начисляет баллы за план', async ({ page }) => {

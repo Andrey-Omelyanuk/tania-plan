@@ -19,6 +19,7 @@ import {
   REPEAT_FREQUENCIES,
   TRAINING_EXERCISE_KINDS,
   parseLocalDate,
+  type BlogChecklistItem,
   type BlogGoal,
   type BlogGoalPeriod,
   type BlogPost,
@@ -269,10 +270,15 @@ function readOverride(value: unknown): DayOverride | null {
 
 function readBlogPost(value: unknown): BlogPost | null {
   if (!isObject(value) || typeof value.id !== 'string' || typeof value.title !== 'string') return null
+  // Older files had Draft and Editing columns; both become the Montage column.
+  const legacyMontage = value.status === 'DRAFT' || value.status === 'EDITING'
+  const status: BlogPostStatus = legacyMontage
+    ? 'MONTAGE'
+    : oneOf<BlogPostStatus>(value.status, BLOG_POST_STATUSES, 'IDEA')
   return {
     id: value.id,
     title: value.title,
-    status: oneOf<BlogPostStatus>(value.status, BLOG_POST_STATUSES, 'IDEA'),
+    status,
     tags: stringList(value.tags),
     deadline: parseLocalDate(str(value.deadline)),
     publishedAt: parseLocalDate(str(value.publishedAt)),
@@ -280,6 +286,17 @@ function readBlogPost(value: unknown): BlogPost | null {
     url: typeof value.url === 'string' ? value.url : '',
     views: nonNegativeInt(value.views) ?? 0,
     readRate: Math.min(nonNegativeInt(value.readRate) ?? 0, 100),
+    checklist: list(value.checklist).flatMap((item) => optional(readBlogChecklistItem(item))),
+  }
+}
+
+function readBlogChecklistItem(value: unknown): BlogChecklistItem | null {
+  if (!isObject(value) || typeof value.id !== 'string') return null
+  return {
+    id: value.id,
+    title: typeof value.title === 'string' ? value.title : '',
+    done: value.done === true,
+    ...(typeof value.taskId === 'string' ? { taskId: value.taskId } : {}),
   }
 }
 

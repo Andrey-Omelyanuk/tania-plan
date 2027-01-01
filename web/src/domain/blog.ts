@@ -1,12 +1,11 @@
 import { localDate, plusDays, dateParts, type LocalDate } from './dates'
 import { Periods, inRange, type DateRange } from './periods'
 
-export type BlogPostStatus = 'IDEA' | 'DRAFT' | 'EDITING' | 'PUBLISHED'
-export const BLOG_POST_STATUSES: readonly BlogPostStatus[] = ['IDEA', 'DRAFT', 'EDITING', 'PUBLISHED']
+export type BlogPostStatus = 'IDEA' | 'MONTAGE' | 'PUBLISHED'
+export const BLOG_POST_STATUSES: readonly BlogPostStatus[] = ['IDEA', 'MONTAGE', 'PUBLISHED']
 export const BLOG_STATUS_LABEL: Record<BlogPostStatus, string> = {
   IDEA: 'Идея',
-  DRAFT: 'Черновик',
-  EDITING: 'Редактура',
+  MONTAGE: 'Монтаж',
   PUBLISHED: 'Опубликовано',
 }
 
@@ -15,6 +14,14 @@ export const BLOG_GOAL_PERIODS: readonly BlogGoalPeriod[] = ['WEEK', 'MONTH']
 export const BLOG_GOAL_LABEL: Record<BlogGoalPeriod, string> = {
   WEEK: 'в неделю',
   MONTH: 'в месяц',
+}
+
+export interface BlogChecklistItem {
+  readonly id: string
+  readonly title: string
+  readonly done: boolean
+  /** Task created in the day planner when the item is checked. */
+  readonly taskId?: string
 }
 
 export interface BlogPost {
@@ -29,6 +36,7 @@ export interface BlogPost {
   /** Optional analytics; zero means the post has no analytics yet. */
   readonly views: number
   readonly readRate: number
+  readonly checklist: BlogChecklistItem[]
 }
 
 export interface BlogGoal {
@@ -49,6 +57,7 @@ export function newBlogPost(id: string, fields: Partial<Omit<BlogPost, 'id'>> = 
     url: '',
     views: 0,
     readRate: 0,
+    checklist: [],
     ...fields,
   }
 }
@@ -153,7 +162,7 @@ export const BlogEngine = {
       weekTarget: BlogEngine.targetFor(goals, 'WEEK'),
       monthPublished,
       monthTarget: BlogEngine.targetFor(goals, 'MONTH'),
-      inWork: posts.filter((post) => post.status === 'DRAFT' || post.status === 'EDITING').length,
+      inWork: posts.filter((post) => post.status === 'MONTAGE').length,
       backlog: posts.filter((post) => post.status === 'IDEA').length,
       nextPost: planned[0] ?? null,
       nextDeadline: planned[0]?.deadline ?? null,
